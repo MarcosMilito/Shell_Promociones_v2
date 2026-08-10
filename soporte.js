@@ -18,6 +18,28 @@ const stationSearch = document.getElementById("stationSearch");
 const stationList = document.getElementById("stationList");
 const stationTotalBadge = document.getElementById("stationTotalBadge");
 
+const openCreateStationButton =
+  document.getElementById("openCreateStationButton");
+
+const createStationModal =
+  document.getElementById("createStationModal");
+const closeCreateStationButton =
+  document.getElementById("closeCreateStationButton");
+const cancelCreateStationButton =
+  document.getElementById("cancelCreateStationButton");
+const createStationForm =
+  document.getElementById("createStationForm");
+const createStationName =
+  document.getElementById("createStationName");
+const createStationEmail =
+  document.getElementById("createStationEmail");
+const createStationPassword =
+  document.getElementById("createStationPassword");
+const createStationRole =
+  document.getElementById("createStationRole");
+const createStationButton =
+  document.getElementById("createStationButton");
+
 const noStationState = document.getElementById("noStationState");
 const stationWorkspace = document.getElementById("stationWorkspace");
 const selectedStationName = document.getElementById("selectedStationName");
@@ -38,6 +60,17 @@ const assignUserForm = document.getElementById("assignUserForm");
 const assignUserEmail = document.getElementById("assignUserEmail");
 const assignUserRole = document.getElementById("assignUserRole");
 
+const createUserForm =
+  document.getElementById("createUserForm");
+const createUserEmail =
+  document.getElementById("createUserEmail");
+const createUserPassword =
+  document.getElementById("createUserPassword");
+const createUserRole =
+  document.getElementById("createUserRole");
+const createUserButton =
+  document.getElementById("createUserButton");
+
 const promoScreenFilter = document.getElementById("promoScreenFilter");
 const promoSearch = document.getElementById("promoSearch");
 
@@ -57,6 +90,11 @@ const state = {
 };
 
 let toastTimer = null;
+let liveRefreshTimer = null;
+let liveRefreshBusy = false;
+
+const HEARTBEAT_ONLINE_MS = 90 * 1000;
+const HEARTBEAT_STALE_MS = 5 * 60 * 1000;
 
 /* =====================================================
    EVENTOS
@@ -71,6 +109,52 @@ supportLogoutButton.addEventListener("click", logout);
 refreshAllButton.addEventListener("click", refreshEverything);
 
 stationSearch.addEventListener("input", renderStationList);
+
+openCreateStationButton.addEventListener(
+  "click",
+  openCreateStationModal
+);
+
+closeCreateStationButton.addEventListener(
+  "click",
+  closeCreateStationModal
+);
+
+cancelCreateStationButton.addEventListener(
+  "click",
+  closeCreateStationModal
+);
+
+createStationForm.addEventListener(
+  "submit",
+  createStationWithUser
+);
+
+createUserForm.addEventListener(
+  "submit",
+  createNewUserForSelectedStation
+);
+
+createStationModal.addEventListener(
+  "click",
+  function (event) {
+    if (event.target === createStationModal) {
+      closeCreateStationModal();
+    }
+  }
+);
+
+document.addEventListener(
+  "keydown",
+  function (event) {
+    if (
+      event.key === "Escape" &&
+      !createStationModal.classList.contains("hidden")
+    ) {
+      closeCreateStationModal();
+    }
+  }
+);
 
 openStationPanelButton.addEventListener("click", function () {
   if (!state.selectedStation) return;
@@ -165,9 +249,11 @@ async function enterApplication() {
   supportApp.classList.remove("hidden");
   setLoginStatus("", "");
   await loadStations();
+  startLiveRefresh();
 }
 
 async function logout() {
+  stopLiveRefresh();
   await supabase.auth.signOut();
 
   state.stations = [];
@@ -199,6 +285,66 @@ async function refreshEverything() {
     refreshAllButton.textContent = "Actualizar";
   }
 }
+
+
+function startLiveRefresh() {
+  stopLiveRefresh();
+
+  liveRefreshTimer = window.setInterval(function () {
+    refreshScreenStatusOnly();
+  }, 30000);
+}
+
+function stopLiveRefresh() {
+  if (liveRefreshTimer) {
+    window.clearInterval(liveRefreshTimer);
+    liveRefreshTimer = null;
+  }
+}
+
+async function refreshScreenStatusOnly() {
+  if (
+    liveRefreshBusy ||
+    !state.selectedStation ||
+    document.hidden
+  ) {
+    return;
+  }
+
+  liveRefreshBusy = true;
+
+  try {
+    const { data, error } = await supabase.rpc(
+      "soporte_pantallas_estacion",
+      {
+        p_estacion_id: state.selectedStation.id
+      }
+    );
+
+    if (error) {
+      console.error(
+        "No se pudo actualizar el estado de las TVs:",
+        error
+      );
+      return;
+    }
+
+    state.screens = data || [];
+
+    buildDiagnostics();
+    updateSummary();
+    renderScreens();
+    renderDiagnostics();
+  } finally {
+    liveRefreshBusy = false;
+  }
+}
+
+document.addEventListener("visibilitychange", function () {
+  if (!document.hidden) {
+    refreshScreenStatusOnly();
+  }
+});
 
 async function loadStations(keepStationId = null) {
   stationList.innerHTML =
@@ -436,6 +582,64 @@ function buildDiagnostics() {
     });
   }
 
+  const screensNeverConnected = state.screens.filter(function (screen) {
+    return screen.activo && getScreenConnectionState(screen).key === "never";
+  });
+
+  const screensOffline = state.screens.filter(function (screen) {
+    return screen.activo && getScreenConnectionState(screen).key === "offline";
+  });
+
+  const screensStale = state.screens.filter(function (screen) {
+    return screen.activo && getScreenConnectionState(screen).key === "stale";
+  });
+
+  const screensOnline = state.screens.filter(function (screen) {
+    return screen.activo && getScreenConnectionState(screen).key === "online";
+  });
+
+  if (screensNeverConnected.length > 0) {
+    issues.push({
+      level: "warning",
+      title: "Hay televisiones que nunca reportaron conexión",
+      description:
+        `${screensNeverConnected.length} televisión(es) todavía no enviaron ninguna señal desde el reproductor.`
+    });
+  }
+
+  if (screensOffline.length > 0) {
+    issues.push({
+      level: "error",
+      title: "Hay televisiones sin conexión",
+      description:
+        `${screensOffline.length} televisión(es) no reportan actividad desde hace más de 5 minutos.`
+    });
+  }
+
+  if (screensStale.length > 0) {
+    issues.push({
+      level: "warning",
+      title: "Hay televisiones con conexión intermitente",
+      description:
+        `${screensStale.length} televisión(es) no reportan actividad desde hace más de 90 segundos.`
+    });
+  }
+
+  if (
+    state.screens.length > 0 &&
+    screensOnline.length > 0 &&
+    screensOffline.length === 0 &&
+    screensStale.length === 0 &&
+    screensNeverConnected.length === 0
+  ) {
+    issues.push({
+      level: "ok",
+      title: "Todas las televisiones activas están en línea",
+      description:
+        `${screensOnline.length} televisión(es) están enviando señales correctamente.`
+    });
+  }
+
   const activePromosByScreen = new Map();
 
   state.promos.forEach(function (promo) {
@@ -487,7 +691,10 @@ function buildDiagnostics() {
     state.promos.length > 0 &&
     inactiveScreens.length === 0 &&
     emptyActiveScreens.length === 0 &&
-    brokenUrls.length === 0
+    brokenUrls.length === 0 &&
+    screensOffline.length === 0 &&
+    screensStale.length === 0 &&
+    screensNeverConnected.length === 0
   ) {
     issues.push({
       level: "ok",
@@ -532,6 +739,253 @@ function renderDiagnostics() {
     diagnosticList.appendChild(item);
   });
 }
+
+/* =====================================================
+   ALTAS DE ESTACIONES Y USUARIOS
+===================================================== */
+
+function openCreateStationModal() {
+  createStationForm.reset();
+  createStationRole.value = "admin";
+  createStationModal.classList.remove("hidden");
+
+  window.setTimeout(function () {
+    createStationName.focus();
+  }, 50);
+}
+
+function closeCreateStationModal() {
+  createStationModal.classList.add("hidden");
+  createStationForm.reset();
+  createStationRole.value = "admin";
+}
+
+async function getFunctionErrorMessage(error) {
+  if (!error) {
+    return "Ocurrió un error inesperado.";
+  }
+
+  try {
+    if (
+      error.context &&
+      typeof error.context.json === "function"
+    ) {
+      const body =
+        await error.context.json();
+
+      if (body && body.error) {
+        return String(body.error);
+      }
+
+      if (body && body.message) {
+        return String(body.message);
+      }
+    }
+  } catch {
+    /* Usamos el mensaje general. */
+  }
+
+  return (
+    error.message ||
+    "No se pudo completar la operación."
+  );
+}
+
+async function invokeSupportProvision(body) {
+  const { data, error } =
+    await supabase.functions.invoke(
+      "soporte-altas",
+      {
+        body
+      }
+    );
+
+  if (error) {
+    throw new Error(
+      await getFunctionErrorMessage(error)
+    );
+  }
+
+  if (!data || data.ok !== true) {
+    throw new Error(
+      data && data.error
+        ? data.error
+        : "La función no confirmó la operación."
+    );
+  }
+
+  return data;
+}
+
+function validateNewCredentials(
+  email,
+  password
+) {
+  if (!email) {
+    return "Ingresá un email.";
+  }
+
+  if (
+    !password ||
+    password.length < 8
+  ) {
+    return "La contraseña inicial debe tener al menos 8 caracteres.";
+  }
+
+  return "";
+}
+
+async function createStationWithUser(
+  event
+) {
+  event.preventDefault();
+
+  const stationName =
+    createStationName.value.trim();
+
+  const email =
+    createStationEmail.value.trim();
+
+  const password =
+    createStationPassword.value;
+
+  const role =
+    createStationRole.value;
+
+  if (!stationName) {
+    showToast(
+      "Ingresá el nombre de la estación.",
+      "error"
+    );
+    return;
+  }
+
+  const credentialError =
+    validateNewCredentials(
+      email,
+      password
+    );
+
+  if (credentialError) {
+    showToast(
+      credentialError,
+      "error"
+    );
+    return;
+  }
+
+  createStationButton.disabled = true;
+  createStationButton.textContent =
+    "Creando...";
+
+  try {
+    const result =
+      await invokeSupportProvision({
+        action:
+          "create_station_with_user",
+        stationName,
+        email,
+        password,
+        role
+      });
+
+    closeCreateStationModal();
+
+    showToast(
+      "Estación y usuario creados correctamente.",
+      "success"
+    );
+
+    await loadStations(
+      result.station &&
+      result.station.id
+        ? result.station.id
+        : null
+    );
+  } catch (error) {
+    showToast(
+      error.message ||
+        "No se pudo crear la estación.",
+      "error"
+    );
+  } finally {
+    createStationButton.disabled = false;
+    createStationButton.textContent =
+      "Crear estación y usuario";
+  }
+}
+
+async function createNewUserForSelectedStation(
+  event
+) {
+  event.preventDefault();
+
+  if (!state.selectedStation) {
+    return;
+  }
+
+  const email =
+    createUserEmail.value.trim();
+
+  const password =
+    createUserPassword.value;
+
+  const role =
+    createUserRole.value;
+
+  const credentialError =
+    validateNewCredentials(
+      email,
+      password
+    );
+
+  if (credentialError) {
+    showToast(
+      credentialError,
+      "error"
+    );
+    return;
+  }
+
+  createUserButton.disabled = true;
+  createUserButton.textContent =
+    "Creando...";
+
+  try {
+    await invokeSupportProvision({
+      action:
+        "create_user_for_station",
+      stationId:
+        state.selectedStation.id,
+      email,
+      password,
+      role
+    });
+
+    createUserForm.reset();
+    createUserRole.value = "admin";
+
+    showToast(
+      "Usuario creado y asignado correctamente.",
+      "success"
+    );
+
+    await selectStation(
+      state.selectedStation.id
+    );
+  } catch (error) {
+    showToast(
+      error.message ||
+        "No se pudo crear el usuario.",
+      "error"
+    );
+  } finally {
+    createUserButton.disabled = false;
+    createUserButton.textContent =
+      "Crear usuario";
+  }
+}
+
 
 /* =====================================================
    USUARIOS
@@ -713,6 +1167,9 @@ function renderScreens() {
   }
 
   state.screens.forEach(function (screen) {
+    const connection = getScreenConnectionState(screen);
+    const lastSeen = formatLastConnection(screen.ultima_conexion);
+
     const card = document.createElement("article");
     card.className = "support-screen-card";
 
@@ -730,10 +1187,44 @@ function renderScreens() {
           </p>
         </div>
 
-        <span class="support-status-pill ${screen.activo ? "active" : "inactive"}">
-          ${screen.activo ? "Activa" : "Desactivada"}
-        </span>
+        <div class="support-screen-statuses">
+          <span class="support-status-pill ${screen.activo ? "active" : "inactive"}">
+            ${screen.activo ? "Habilitada" : "Desactivada"}
+          </span>
+
+          <span class="support-status-pill ${connection.key}">
+            ${escapeHtml(connection.label)}
+          </span>
+        </div>
       </div>
+
+      <div class="support-screen-health">
+        <div>
+          <span>Última conexión</span>
+          <strong>${escapeHtml(lastSeen)}</strong>
+        </div>
+
+        <div>
+          <span>Versión del reproductor</span>
+          <strong>${escapeHtml(screen.version_reproductor || "Sin datos")}</strong>
+        </div>
+
+        <div>
+          <span>Última promoción</span>
+          <strong>${screen.ultima_promocion_id ? escapeHtml(shortId(screen.ultima_promocion_id)) : "Sin datos"}</strong>
+        </div>
+      </div>
+
+      ${
+        screen.ultimo_error
+          ? `
+            <div class="support-screen-error">
+              <strong>Último error informado</strong>
+              <p>${escapeHtml(screen.ultimo_error)}</p>
+            </div>
+          `
+          : ""
+      }
 
       <div class="support-screen-form">
         <div>
@@ -1213,6 +1704,88 @@ function activateTab(tabName) {
 /* =====================================================
    AUXILIARES
 ===================================================== */
+
+function getScreenConnectionState(screen) {
+  if (!screen || !screen.ultima_conexion) {
+    return {
+      key: "never",
+      label: "Nunca conectada"
+    };
+  }
+
+  const lastSeen = new Date(screen.ultima_conexion).getTime();
+  const elapsed = Date.now() - lastSeen;
+
+  if (!Number.isFinite(lastSeen)) {
+    return {
+      key: "never",
+      label: "Sin datos"
+    };
+  }
+
+  if (elapsed <= HEARTBEAT_ONLINE_MS) {
+    return {
+      key: "online",
+      label: "En línea"
+    };
+  }
+
+  if (elapsed <= HEARTBEAT_STALE_MS) {
+    return {
+      key: "stale",
+      label: "Intermitente"
+    };
+  }
+
+  return {
+    key: "offline",
+    label: "Sin conexión"
+  };
+}
+
+function formatLastConnection(value) {
+  if (!value) {
+    return "Nunca";
+  }
+
+  const date = new Date(value);
+
+  if (!Number.isFinite(date.getTime())) {
+    return "Sin datos";
+  }
+
+  const elapsed = Math.max(0, Date.now() - date.getTime());
+  const seconds = Math.floor(elapsed / 1000);
+
+  if (seconds < 10) {
+    return "Hace unos segundos";
+  }
+
+  if (seconds < 60) {
+    return `Hace ${seconds} segundos`;
+  }
+
+  const minutes = Math.floor(seconds / 60);
+
+  if (minutes < 60) {
+    return `Hace ${minutes} minuto${minutes === 1 ? "" : "s"}`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+
+  if (hours < 24) {
+    return `Hace ${hours} hora${hours === 1 ? "" : "s"}`;
+  }
+
+  return date.toLocaleString("es-AR");
+}
+
+function shortId(value) {
+  const text = String(value || "");
+  return text.length > 12
+    ? `${text.slice(0, 8)}…`
+    : text;
+}
 
 function getPromoUrl(promo) {
   if (promo.pantalla_id === null) {

@@ -2,14 +2,12 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <meta name="theme-color" content="#07090f">
   <title>Centro de soporte</title>
 
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/soporte.css?v=1">
-  <link rel="stylesheet" href="/mobile-pro.css?v=1">
+  <link rel="stylesheet" href="/soporte.css?v=3">
 </head>
 
 <body class="support-body">
@@ -84,6 +82,14 @@
             type="search"
             placeholder="Buscar estación..."
           >
+
+          <button
+            id="openCreateStationButton"
+            class="support-primary-button support-sidebar-create"
+            type="button"
+          >
+            + Nueva estación
+          </button>
 
           <div id="stationList" class="support-station-list">
             <div class="support-empty-small">Cargando estaciones...</div>
@@ -177,6 +183,69 @@
                 </div>
               </div>
 
+              <section class="support-subsection-card">
+                <div class="support-subsection-heading">
+                  <div>
+                    <span class="support-small-label">NUEVA CUENTA</span>
+                    <h4>Crear usuario para esta estación</h4>
+                    <p>
+                      Crea una cuenta nueva en Authentication y la asigna directamente
+                      a la estación seleccionada.
+                    </p>
+                  </div>
+                </div>
+
+                <form id="createUserForm" class="support-create-user-form">
+                  <div>
+                    <label for="createUserEmail">Email</label>
+                    <input
+                      id="createUserEmail"
+                      type="email"
+                      autocomplete="off"
+                      placeholder="usuario@email.com"
+                      required
+                    >
+                  </div>
+
+                  <div>
+                    <label for="createUserPassword">Contraseña inicial</label>
+                    <input
+                      id="createUserPassword"
+                      type="password"
+                      autocomplete="new-password"
+                      placeholder="Mínimo 8 caracteres"
+                      minlength="8"
+                      required
+                    >
+                  </div>
+
+                  <div>
+                    <label for="createUserRole">Rol</label>
+                    <select id="createUserRole">
+                      <option value="admin" selected>Administrador</option>
+                      <option value="editor">Editor</option>
+                    </select>
+                  </div>
+
+                  <button
+                    id="createUserButton"
+                    class="support-primary-button"
+                    type="submit"
+                  >
+                    Crear usuario
+                  </button>
+                </form>
+
+                <p class="support-help support-help-tight">
+                  La contraseña se envía de forma segura a Supabase Auth y no se guarda
+                  en las tablas del sistema.
+                </p>
+              </section>
+
+              <div class="support-section-divider">
+                <span>O asociar una cuenta que ya existe</span>
+              </div>
+
               <form id="assignUserForm" class="support-inline-form">
                 <div>
                   <label for="assignUserEmail">Email del usuario existente</label>
@@ -253,13 +322,108 @@
 
       </div>
 
+      <div
+        id="createStationModal"
+        class="support-modal hidden"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="createStationTitle"
+      >
+        <div class="support-modal-card">
+          <div class="support-modal-header">
+            <div>
+              <span class="support-small-label">ALTA RÁPIDA</span>
+              <h2 id="createStationTitle">Nueva estación</h2>
+              <p>
+                Creá la estación y su primer usuario administrador desde el Centro de Soporte.
+              </p>
+            </div>
+
+            <button
+              id="closeCreateStationButton"
+              class="support-modal-close"
+              type="button"
+              aria-label="Cerrar"
+            >
+              ×
+            </button>
+          </div>
+
+          <form id="createStationForm" class="support-modal-form">
+            <div class="support-modal-grid">
+              <div class="support-field-wide">
+                <label for="createStationName">Nombre de la estación</label>
+                <input
+                  id="createStationName"
+                  type="text"
+                  autocomplete="off"
+                  placeholder="Ej. Lomas o Shell Lomas"
+                  required
+                >
+                <small>
+                  Si escribís solo el nombre, el sistema agrega “Shell” automáticamente.
+                </small>
+              </div>
+
+              <div>
+                <label for="createStationEmail">Email del encargado/a</label>
+                <input
+                  id="createStationEmail"
+                  type="email"
+                  autocomplete="off"
+                  placeholder="usuario@email.com"
+                  required
+                >
+              </div>
+
+              <div>
+                <label for="createStationPassword">Contraseña inicial</label>
+                <input
+                  id="createStationPassword"
+                  type="password"
+                  autocomplete="new-password"
+                  placeholder="Mínimo 8 caracteres"
+                  minlength="8"
+                  required
+                >
+              </div>
+
+              <div>
+                <label for="createStationRole">Rol inicial</label>
+                <select id="createStationRole">
+                  <option value="admin" selected>Administrador</option>
+                  <option value="editor">Editor</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="support-modal-actions">
+              <button
+                id="cancelCreateStationButton"
+                class="support-secondary-button"
+                type="button"
+              >
+                Cancelar
+              </button>
+
+              <button
+                id="createStationButton"
+                class="support-primary-button"
+                type="submit"
+              >
+                Crear estación y usuario
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
       <div id="supportToast" class="support-toast" aria-live="polite"></div>
 
     </section>
 
   </main>
 
-  <script type="module" src="/soporte.js?v=1"></script>
-  <script src="/mobile-pro.js?v=1"></script>
+  <script type="module" src="/soporte.js?v=3"></script>
 </body>
 </html>
