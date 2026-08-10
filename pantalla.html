@@ -1,5 +1,6 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="es">
+
 <head>
   <meta charset="UTF-8">
 
@@ -15,15 +16,28 @@
 
   <title>Pantalla de promociones</title>
 
-  <link rel="stylesheet" href="/styles.css">
+  <link
+    rel="stylesheet"
+    href="/styles.css"
+  >
 </head>
 
 <body class="pantalla-body">
 
   <div id="slider"></div>
 
+  <!-- Evita que el ONN / Google TV entre en suspensión -->
   <script src="/mantener-activo-tv.js?v=1"></script>
+
+  <!-- Reproductor principal de imágenes y videos -->
   <script src="/pantalla-tv.js?v=5"></script>
 
+  <!-- Mantiene la última programación si se corta Internet -->
+  <script src="/offline-tv.js?v=1"></script>
+
+  <!-- Informa el estado de la TV al Centro de Soporte -->
+  <script src="/heartbeat-tv.js?v=1"></script>
+
 </body>
+
 </html>
