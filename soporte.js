@@ -988,7 +988,7 @@ async function invokeSupportProvision(
 ) {
   const { data, error } =
     await supabase.functions.invoke(
-      "soporte-altas",
+      "clever-service",
       {
         body
       }
