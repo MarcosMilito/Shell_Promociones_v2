@@ -1480,6 +1480,141 @@ async function subirPromo() {
 }
 
 /* =====================================================
+   EDICIÓN DE PROMOCIONES
+===================================================== */
+
+function normalizarHoraParaInput(valor) {
+  if (!valor) return "";
+  return String(valor).slice(0, 5);
+}
+
+function promoEsTodoElDia(promo) {
+  return !promo.hora_desde || !promo.hora_hasta;
+}
+
+function crearOpcionesDestinoPromo(promo) {
+  const opciones = [];
+
+  /*
+    Si la promoción ya era general, permitimos conservarla
+    como general o moverla a una TV concreta.
+  */
+  if (promo.pantalla_id === null) {
+    opciones.push(
+      `<option value="global" selected>Todas las televisiones</option>`
+    );
+  }
+
+  pantallas.forEach(function (screen) {
+    const selected =
+      promo.pantalla_id === screen.id
+        ? "selected"
+        : "";
+
+    opciones.push(`
+      <option value="${escaparAtributo(screen.id)}" ${selected}>
+        ${escaparHTML(screen.nombre)}${screen.activo ? "" : " (desactivada)"}
+      </option>
+    `);
+  });
+
+  return opciones.join("");
+}
+
+async function guardarEdicionPromocion(promo, panel, button) {
+  if (!promo || !panel) return;
+
+  const destino = panel.querySelector("[data-edit-destino]");
+  const todoElDia = panel.querySelector("[data-edit-todo-dia]");
+  const horaDesde = panel.querySelector("[data-edit-hora-desde]");
+  const horaHasta = panel.querySelector("[data-edit-hora-hasta]");
+
+  if (!destino || !todoElDia || !horaDesde || !horaHasta) {
+    return;
+  }
+
+  const pantallaId =
+    destino.value === "global"
+      ? null
+      : destino.value;
+
+  if (
+    pantallaId !== null &&
+    !pantallas.some(function (screen) {
+      return screen.id === pantallaId;
+    })
+  ) {
+    setStatus(
+      uploadStatus,
+      "La televisión elegida no pertenece a esta estación.",
+      "error"
+    );
+    return;
+  }
+
+  let desde = null;
+  let hasta = null;
+
+  if (!todoElDia.checked) {
+    desde = horaDesde.value;
+    hasta = horaHasta.value;
+
+    if (!desde || !hasta) {
+      setStatus(
+        uploadStatus,
+        "Elegí la hora de inicio y de finalización.",
+        "error"
+      );
+      return;
+    }
+
+    if (desde === hasta) {
+      setStatus(
+        uploadStatus,
+        "La hora de inicio y la hora de finalización no pueden ser iguales.",
+        "error"
+      );
+      return;
+    }
+  }
+
+  button.disabled = true;
+  const textoAnterior = button.textContent;
+  button.textContent = "Guardando...";
+
+  const { error } = await supabase.rpc(
+    "editar_promocion_estacion",
+    {
+      p_promocion_id: promo.id,
+      p_pantalla_id: pantallaId,
+      p_hora_desde: desde,
+      p_hora_hasta: hasta
+    }
+  );
+
+  button.disabled = false;
+  button.textContent = textoAnterior;
+
+  if (error) {
+    console.error("Error editando promoción:", error);
+    setStatus(
+      uploadStatus,
+      error.message || "No se pudo actualizar la promoción.",
+      "error"
+    );
+    return;
+  }
+
+  setStatus(
+    uploadStatus,
+    "Promoción actualizada correctamente.",
+    "success"
+  );
+
+  await cargarPromos();
+}
+
+/* =====================================================
    CARGAR Y MOSTRAR PROMOCIONES
 ===================================================== */
 
@@ -1623,6 +1758,13 @@ async function cargarPromos() {
       <div class="promo-actions">
 
         <button
+          class="btn-secondary promo-edit-button"
+          data-edit-promo="${promo.id}"
+        >
+          Editar
+        </button>
+
+        <button
           class="toggle-btn"
           data-toggle="${promo.id}"
         >
@@ -1639,10 +1781,138 @@ async function cargarPromos() {
         </button>
 
       </div>
+
+      <div
+        class="promo-edit-panel hidden"
+        data-edit-panel="${promo.id}"
+      >
+        <div class="promo-edit-grid">
+          <div class="promo-edit-field promo-edit-destination">
+            <label>Mostrar en</label>
+            <select data-edit-destino>
+              ${crearOpcionesDestinoPromo(promo)}
+            </select>
+          </div>
+
+          <label class="promo-all-day-option">
+            <input
+              type="checkbox"
+              data-edit-todo-dia
+              ${promoEsTodoElDia(promo) ? "checked" : ""}
+            >
+            <span>Todo el día</span>
+          </label>
+
+          <div class="promo-edit-field">
+            <label>Desde</label>
+            <input
+              type="time"
+              data-edit-hora-desde
+              value="${escaparAtributo(normalizarHoraParaInput(promo.hora_desde))}"
+              ${promoEsTodoElDia(promo) ? "disabled" : ""}
+            >
+          </div>
+
+          <div class="promo-edit-field">
+            <label>Hasta</label>
+            <input
+              type="time"
+              data-edit-hora-hasta
+              value="${escaparAtributo(normalizarHoraParaInput(promo.hora_hasta))}"
+              ${promoEsTodoElDia(promo) ? "disabled" : ""}
+            >
+          </div>
+        </div>
+
+        <p class="promo-edit-help">
+          Podés cambiar la TV y el horario sin volver a subir el archivo.
+          Las promociones antiguas pueden mantenerse como “Todo el día”.
+        </p>
+
+        <div class="promo-edit-actions">
+          <button
+            class="btn-primary"
+            data-save-edit="${promo.id}"
+          >
+            Guardar cambios
+          </button>
+
+          <button
+            class="btn-secondary"
+            data-cancel-edit="${promo.id}"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
     `;
 
     listaPromos.appendChild(article);
   });
+
+  document
+    .querySelectorAll("[data-edit-promo]")
+    .forEach(function (button) {
+      button.addEventListener("click", function () {
+        const panel = document.querySelector(
+          `[data-edit-panel="${button.dataset.editPromo}"]`
+        );
+
+        if (panel) {
+          panel.classList.toggle("hidden");
+        }
+      });
+    });
+
+  document
+    .querySelectorAll("[data-edit-todo-dia]")
+    .forEach(function (checkbox) {
+      checkbox.addEventListener("change", function () {
+        const panel = checkbox.closest("[data-edit-panel]");
+        if (!panel) return;
+
+        const desde = panel.querySelector("[data-edit-hora-desde]");
+        const hasta = panel.querySelector("[data-edit-hora-hasta]");
+
+        if (desde) desde.disabled = checkbox.checked;
+        if (hasta) hasta.disabled = checkbox.checked;
+      });
+    });
+
+  document
+    .querySelectorAll("[data-cancel-edit]")
+    .forEach(function (button) {
+      button.addEventListener("click", function () {
+        const panel = document.querySelector(
+          `[data-edit-panel="${button.dataset.cancelEdit}"]`
+        );
+
+        if (panel) {
+          panel.classList.add("hidden");
+        }
+      });
+    });
+
+  document
+    .querySelectorAll("[data-save-edit]")
+    .forEach(function (button) {
+      button.addEventListener("click", async function () {
+        const id = button.dataset.saveEdit;
+        const promo = data.find(function (item) {
+          return item.id === id;
+        });
+
+        const panel = document.querySelector(
+          `[data-edit-panel="${id}"]`
+        );
+
+        await guardarEdicionPromocion(
+          promo,
+          panel,
+          button
+        );
+      });
+    });
 
   document
     .querySelectorAll("[data-toggle]")

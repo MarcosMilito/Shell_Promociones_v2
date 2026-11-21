@@ -96,11 +96,8 @@ let toastTimer = null;
 ===================================================== */
 
 supportLoginButton.addEventListener("click", login);
-
 supportPassword.addEventListener("keydown", function (event) {
-  if (event.key === "Enter") {
-    login();
-  }
+  if (event.key === "Enter") login();
 });
 
 supportLogoutButton.addEventListener("click", logout);
@@ -154,48 +151,25 @@ document.addEventListener(
   }
 );
 
-openStationPanelButton.addEventListener(
-  "click",
-  function () {
-    if (!state.selectedStation) {
-      return;
-    }
+openStationPanelButton.addEventListener("click", function () {
+  if (!state.selectedStation) return;
 
-    window.open(
-      `/admin.html?estacion=${encodeURIComponent(
-        state.selectedStation.slug
-      )}`,
-      "_blank",
-      "noopener"
-    );
-  }
-);
+  window.open(
+    `/admin.html?estacion=${encodeURIComponent(state.selectedStation.slug)}`,
+    "_blank",
+    "noopener"
+  );
+});
 
-document
-  .querySelectorAll(".support-tab")
-  .forEach(function (button) {
-    button.addEventListener(
-      "click",
-      function () {
-        activateTab(button.dataset.tab);
-      }
-    );
+document.querySelectorAll(".support-tab").forEach(function (button) {
+  button.addEventListener("click", function () {
+    activateTab(button.dataset.tab);
   });
+});
 
-assignUserForm.addEventListener(
-  "submit",
-  assignExistingUser
-);
-
-promoScreenFilter.addEventListener(
-  "change",
-  renderPromotions
-);
-
-promoSearch.addEventListener(
-  "input",
-  renderPromotions
-);
+assignUserForm.addEventListener("submit", assignExistingUser);
+promoScreenFilter.addEventListener("change", renderPromotions);
+promoSearch.addEventListener("input", renderPromotions);
 
 /* =====================================================
    SESIÓN
@@ -206,56 +180,34 @@ async function login() {
   const password = supportPassword.value;
 
   if (!email || !password) {
-    setLoginStatus(
-      "Ingresá el email y la contraseña.",
-      "error"
-    );
-
+    setLoginStatus("Ingresá el email y la contraseña.", "error");
     return;
   }
 
   supportLoginButton.disabled = true;
   supportLoginButton.textContent = "Ingresando...";
+  setLoginStatus("Verificando acceso...", "");
 
-  setLoginStatus(
-    "Verificando acceso...",
-    ""
-  );
-
-  const { error } =
-    await supabase.auth.signInWithPassword({
-      email,
-      password
-    });
+  const { error } = await supabase.auth.signInWithPassword({
+    email,
+    password
+  });
 
   if (error) {
-    setLoginStatus(
-      "El email o la contraseña son incorrectos.",
-      "error"
-    );
-
+    setLoginStatus("El email o la contraseña son incorrectos.", "error");
     supportLoginButton.disabled = false;
-    supportLoginButton.textContent =
-      "Iniciar sesión";
-
+    supportLoginButton.textContent = "Iniciar sesión";
     return;
   }
 
-  const authorized =
-    await verifySupportAccess();
+  const authorized = await verifySupportAccess();
 
   supportLoginButton.disabled = false;
-  supportLoginButton.textContent =
-    "Iniciar sesión";
+  supportLoginButton.textContent = "Iniciar sesión";
 
   if (!authorized) {
     await supabase.auth.signOut();
-
-    setLoginStatus(
-      "Esta cuenta no tiene acceso al centro de soporte.",
-      "error"
-    );
-
+    setLoginStatus("Esta cuenta no tiene acceso al centro de soporte.", "error");
     return;
   }
 
@@ -263,17 +215,10 @@ async function login() {
 }
 
 async function verifySupportAccess() {
-  const { data, error } =
-    await supabase.rpc(
-      "soporte_es_admin"
-    );
+  const { data, error } = await supabase.rpc("soporte_es_admin");
 
   if (error) {
-    console.error(
-      "No se pudo verificar el acceso:",
-      error
-    );
-
+    console.error("No se pudo verificar el acceso:", error);
     return false;
   }
 
@@ -281,15 +226,11 @@ async function verifySupportAccess() {
 }
 
 async function verifyExistingSession() {
-  const { data } =
-    await supabase.auth.getSession();
+  const { data } = await supabase.auth.getSession();
 
-  if (!data.session) {
-    return;
-  }
+  if (!data.session) return;
 
-  const authorized =
-    await verifySupportAccess();
+  const authorized = await verifySupportAccess();
 
   if (authorized) {
     await enterApplication();
@@ -301,9 +242,7 @@ async function verifyExistingSession() {
 async function enterApplication() {
   supportLogin.classList.add("hidden");
   supportApp.classList.remove("hidden");
-
   setLoginStatus("", "");
-
   await loadStations();
 }
 
@@ -329,257 +268,146 @@ async function logout() {
 
 async function refreshEverything() {
   refreshAllButton.disabled = true;
-  refreshAllButton.textContent =
-    "Actualizando...";
+  refreshAllButton.textContent = "Actualizando...";
 
   try {
-    await loadStations(
-      state.selectedStation
-        ? state.selectedStation.id
-        : null
-    );
-
-    showToast(
-      "Información actualizada.",
-      "success"
-    );
+    await loadStations(state.selectedStation ? state.selectedStation.id : null);
+    showToast("Información actualizada.", "success");
   } finally {
     refreshAllButton.disabled = false;
-    refreshAllButton.textContent =
-      "Actualizar";
+    refreshAllButton.textContent = "Actualizar";
   }
 }
 
-async function loadStations(
-  keepStationId = null
-) {
+
+
+async function loadStations(keepStationId = null) {
   stationList.innerHTML =
     '<div class="support-empty-small">Cargando estaciones...</div>';
 
-  const { data, error } =
-    await supabase.rpc(
-      "soporte_resumen_estaciones"
-    );
+  const { data, error } = await supabase.rpc(
+    "soporte_resumen_estaciones"
+  );
 
   if (error) {
-    console.error(
-      "Error cargando estaciones:",
-      error
-    );
-
+    console.error("Error cargando estaciones:", error);
     stationList.innerHTML =
       '<div class="support-empty-small">No se pudieron cargar las estaciones.</div>';
-
-    showToast(
-      error.message ||
-        "No se pudieron cargar las estaciones.",
-      "error"
-    );
-
+    showToast(error.message || "No se pudieron cargar las estaciones.", "error");
     return;
   }
 
   state.stations = data || [];
-
-  stationTotalBadge.textContent =
-    String(state.stations.length);
+  stationTotalBadge.textContent = String(state.stations.length);
 
   renderStationList();
 
   const savedId =
     keepStationId ||
-    localStorage.getItem(
-      "support_selected_station"
-    );
+    localStorage.getItem("support_selected_station");
 
   const stationToOpen =
-    state.stations.find(
-      function (station) {
-        return station.id === savedId;
-      }
-    ) ||
+    state.stations.find(function (station) {
+      return station.id === savedId;
+    }) ||
     state.stations[0] ||
     null;
 
   if (stationToOpen) {
-    await selectStation(
-      stationToOpen.id
-    );
+    await selectStation(stationToOpen.id);
   } else {
     clearStationWorkspace();
   }
 }
 
 function renderStationList() {
-  const query =
-    stationSearch.value
-      .trim()
-      .toLowerCase();
+  const query = stationSearch.value.trim().toLowerCase();
 
-  const filtered =
-    state.stations.filter(
-      function (station) {
-        return (
-          station.nombre
-            .toLowerCase()
-            .includes(query) ||
-          station.slug
-            .toLowerCase()
-            .includes(query)
-        );
-      }
+  const filtered = state.stations.filter(function (station) {
+    return (
+      station.nombre.toLowerCase().includes(query) ||
+      station.slug.toLowerCase().includes(query)
     );
+  });
 
   stationList.innerHTML = "";
 
   if (filtered.length === 0) {
     stationList.innerHTML =
       '<div class="support-empty-small">No se encontraron estaciones.</div>';
-
     return;
   }
 
-  filtered.forEach(
-    function (station) {
-      const button =
-        document.createElement(
-          "button"
-        );
+  filtered.forEach(function (station) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "support-station-button";
 
-      button.type = "button";
-      button.className =
-        "support-station-button";
-
-      if (
-        state.selectedStation &&
-        state.selectedStation.id ===
-          station.id
-      ) {
-        button.classList.add(
-          "active"
-        );
-      }
-
-      button.innerHTML = `
-        <span class="support-station-icon">
-          ${escapeHtml(
-            getInitials(
-              station.nombre
-            )
-          )}
-        </span>
-
-        <span>
-          <strong>
-            ${escapeHtml(
-              station.nombre
-            )}
-          </strong>
-
-          <small>
-            ${Number(
-              station.pantallas || 0
-            )} TV ·
-            ${Number(
-              station.promociones || 0
-            )} promos
-          </small>
-        </span>
-      `;
-
-      button.addEventListener(
-        "click",
-        function () {
-          selectStation(
-            station.id
-          );
-        }
-      );
-
-      stationList.appendChild(
-        button
-      );
+    if (
+      state.selectedStation &&
+      state.selectedStation.id === station.id
+    ) {
+      button.classList.add("active");
     }
-  );
+
+    button.innerHTML = `
+      <span class="support-station-icon">
+        ${escapeHtml(getInitials(station.nombre))}
+      </span>
+
+      <span>
+        <strong>${escapeHtml(station.nombre)}</strong>
+        <small>
+          ${Number(station.pantallas || 0)} TV ·
+          ${Number(station.promociones || 0)} promos
+        </small>
+      </span>
+    `;
+
+    button.addEventListener("click", function () {
+      selectStation(station.id);
+    });
+
+    stationList.appendChild(button);
+  });
 }
 
-async function selectStation(
-  stationId
-) {
+async function selectStation(stationId) {
   const station =
-    state.stations.find(
-      function (item) {
-        return item.id === stationId;
-      }
-    ) || null;
+    state.stations.find(function (item) {
+      return item.id === stationId;
+    }) || null;
 
-  if (!station) {
-    return;
-  }
+  if (!station) return;
 
-  state.selectedStation =
-    station;
-
-  localStorage.setItem(
-    "support_selected_station",
-    station.id
-  );
+  state.selectedStation = station;
+  localStorage.setItem("support_selected_station", station.id);
 
   renderStationList();
 
-  noStationState.classList.add(
-    "hidden"
-  );
+  noStationState.classList.add("hidden");
+  stationWorkspace.classList.remove("hidden");
 
-  stationWorkspace.classList.remove(
-    "hidden"
-  );
-
-  selectedStationName.textContent =
-    station.nombre;
-
-  selectedStationSlug.textContent =
-    station.slug;
+  selectedStationName.textContent = station.nombre;
+  selectedStationSlug.textContent = station.slug;
 
   setWorkspaceLoading(true);
 
-  const [
-    usersResult,
-    screensResult,
-    promosResult
-  ] = await Promise.all([
-    supabase.rpc(
-      "soporte_usuarios_estacion",
-      {
-        p_estacion_id:
-          station.id
-      }
-    ),
-
-    supabase.rpc(
-      "soporte_pantallas_estacion",
-      {
-        p_estacion_id:
-          station.id
-      }
-    ),
-
-    supabase.rpc(
-      "soporte_promociones_estacion",
-      {
-        p_estacion_id:
-          station.id
-      }
-    )
+  const [usersResult, screensResult, promosResult] = await Promise.all([
+    supabase.rpc("soporte_usuarios_estacion", {
+      p_estacion_id: station.id
+    }),
+    supabase.rpc("soporte_pantallas_estacion", {
+      p_estacion_id: station.id
+    }),
+    supabase.rpc("soporte_promociones_estacion", {
+      p_estacion_id: station.id
+    })
   ]);
 
   setWorkspaceLoading(false);
 
-  if (
-    usersResult.error ||
-    screensResult.error ||
-    promosResult.error
-  ) {
+  if (usersResult.error || screensResult.error || promosResult.error) {
     console.error(
       "Error cargando estación:",
       usersResult.error,
@@ -593,14 +421,9 @@ async function selectStation(
     );
   }
 
-  state.users =
-    usersResult.data || [];
-
-  state.screens =
-    screensResult.data || [];
-
-  state.promos =
-    promosResult.data || [];
+  state.users = usersResult.data || [];
+  state.screens = screensResult.data || [];
+  state.promos = promosResult.data || [];
 
   buildDiagnostics();
   updateSummary();
@@ -611,12 +434,8 @@ async function selectStation(
   renderDiagnostics();
 }
 
-function setWorkspaceLoading(
-  isLoading
-) {
-  if (!isLoading) {
-    return;
-  }
+function setWorkspaceLoading(isLoading) {
+  if (!isLoading) return;
 
   summaryUsers.textContent = "…";
   summaryScreens.textContent = "…";
@@ -638,14 +457,8 @@ function setWorkspaceLoading(
 
 function clearStationWorkspace() {
   state.selectedStation = null;
-
-  noStationState.classList.remove(
-    "hidden"
-  );
-
-  stationWorkspace.classList.add(
-    "hidden"
-  );
+  noStationState.classList.remove("hidden");
+  stationWorkspace.classList.add("hidden");
 }
 
 /* =====================================================
@@ -653,25 +466,14 @@ function clearStationWorkspace() {
 ===================================================== */
 
 function updateSummary() {
-  summaryUsers.textContent =
-    String(state.users.length);
-
-  summaryScreens.textContent =
-    String(state.screens.length);
-
-  summaryPromos.textContent =
-    String(state.promos.length);
-
-  summaryIssues.textContent =
-    String(
-      state.issues.filter(
-        function (issue) {
-          return (
-            issue.level !== "ok"
-          );
-        }
-      ).length
-    );
+  summaryUsers.textContent = String(state.users.length);
+  summaryScreens.textContent = String(state.screens.length);
+  summaryPromos.textContent = String(state.promos.length);
+  summaryIssues.textContent = String(
+    state.issues.filter(function (issue) {
+      return issue.level !== "ok";
+    }).length
+  );
 }
 
 function buildDiagnostics() {
@@ -680,147 +482,83 @@ function buildDiagnostics() {
   if (state.users.length === 0) {
     issues.push({
       level: "error",
-
-      title:
-        "La estación no tiene usuarios asignados",
-
+      title: "La estación no tiene usuarios asignados",
       description:
         "Ninguna cuenta podrá administrar esta estación desde el panel normal."
     });
   } else {
     issues.push({
       level: "ok",
-
-      title:
-        "Usuarios configurados",
-
+      title: "Usuarios configurados",
       description:
         `${state.users.length} usuario(s) tienen acceso a la estación.`
     });
   }
 
-  if (
-    state.screens.length === 0
-  ) {
+  if (state.screens.length === 0) {
     issues.push({
       level: "warning",
-
-      title:
-        "No hay televisiones creadas",
-
+      title: "No hay televisiones creadas",
       description:
         "La estación todavía no tiene enlaces de reproducción configurados."
     });
   }
 
-  const inactiveScreens =
-    state.screens.filter(
-      function (screen) {
-        return !screen.activo;
-      }
-    );
+  const inactiveScreens = state.screens.filter(function (screen) {
+    return !screen.activo;
+  });
 
-  if (
-    inactiveScreens.length > 0
-  ) {
+  if (inactiveScreens.length > 0) {
     issues.push({
       level: "warning",
-
-      title:
-        "Hay televisiones desactivadas",
-
+      title: "Hay televisiones desactivadas",
       description:
         `${inactiveScreens.length} televisión(es) están desactivadas.`
     });
   }
 
-  const activePromosByScreen =
-    new Map();
 
-  state.promos.forEach(
-    function (promo) {
-      if (
-        !promo.activo ||
-        !promo.pantalla_id
-      ) {
-        return;
-      }
+  const activePromosByScreen = new Map();
 
-      activePromosByScreen.set(
-        promo.pantalla_id,
+  state.promos.forEach(function (promo) {
+    if (!promo.activo || !promo.pantalla_id) return;
 
-        (
-          activePromosByScreen.get(
-            promo.pantalla_id
-          ) || 0
-        ) + 1
-      );
-    }
-  );
-
-  const globalActivePromos =
-    state.promos.filter(
-      function (promo) {
-        return (
-          promo.activo &&
-          promo.pantalla_id ===
-            null
-        );
-      }
-    ).length;
-
-  const emptyActiveScreens =
-    state.screens.filter(
-      function (screen) {
-        if (!screen.activo) {
-          return false;
-        }
-
-        const exclusive =
-          activePromosByScreen.get(
-            screen.id
-          ) || 0;
-
-        return (
-          exclusive +
-            globalActivePromos ===
-          0
-        );
-      }
+    activePromosByScreen.set(
+      promo.pantalla_id,
+      (activePromosByScreen.get(promo.pantalla_id) || 0) + 1
     );
+  });
 
-  if (
-    emptyActiveScreens.length > 0
-  ) {
+  const globalActivePromos = state.promos.filter(function (promo) {
+    return promo.activo && promo.pantalla_id === null;
+  }).length;
+
+  const emptyActiveScreens = state.screens.filter(function (screen) {
+    if (!screen.activo) return false;
+
+    const exclusive =
+      activePromosByScreen.get(screen.id) || 0;
+
+    return exclusive + globalActivePromos === 0;
+  });
+
+  if (emptyActiveScreens.length > 0) {
     issues.push({
       level: "error",
-
-      title:
-        "Hay televisiones activas sin promociones",
-
+      title: "Hay televisiones activas sin promociones",
       description:
         `${emptyActiveScreens.length} televisión(es) podrían quedar en negro porque no tienen contenido activo.`
     });
   }
 
-  const brokenUrls =
-    state.promos.filter(
-      function (promo) {
-        return !getPromoUrl(
-          promo
-        );
-      }
-    );
+  const brokenUrls = state.promos.filter(function (promo) {
+    return !getPromoUrl(promo);
+  });
 
-  if (
-    brokenUrls.length > 0
-  ) {
+  if (brokenUrls.length > 0) {
     issues.push({
       level: "error",
-
-      title:
-        "Hay promociones sin archivo",
-
+      title: "Hay promociones sin archivo",
       description:
         `${brokenUrls.length} promoción(es) no tienen una URL válida asociada.`
     });
@@ -829,18 +567,13 @@ function buildDiagnostics() {
   if (
     state.screens.length > 0 &&
     state.promos.length > 0 &&
-    inactiveScreens.length ===
-      0 &&
-    emptyActiveScreens.length ===
-      0 &&
+    inactiveScreens.length === 0 &&
+    emptyActiveScreens.length === 0 &&
     brokenUrls.length === 0
   ) {
     issues.push({
       level: "ok",
-
-      title:
-        "Configuración general correcta",
-
+      title: "Configuración general correcta",
       description:
         "No se detectaron problemas básicos en televisiones y promociones."
     });
@@ -852,58 +585,34 @@ function buildDiagnostics() {
 function renderDiagnostics() {
   diagnosticList.innerHTML = "";
 
-  if (
-    state.issues.length === 0
-  ) {
+  if (state.issues.length === 0) {
     diagnosticList.innerHTML =
       '<div class="support-empty-small">No hay datos suficientes para analizar.</div>';
-
     return;
   }
 
-  state.issues.forEach(
-    function (issue) {
-      const item =
-        document.createElement(
-          "article"
-        );
+  state.issues.forEach(function (issue) {
+    const item = document.createElement("article");
+    item.className = `support-diagnostic-item ${issue.level}`;
 
-      item.className =
-        `support-diagnostic-item ${issue.level}`;
+    const symbol =
+      issue.level === "ok"
+        ? "✓"
+        : issue.level === "warning"
+          ? "!"
+          : "×";
 
-      const symbol =
-        issue.level === "ok"
-          ? "✓"
-          : issue.level ===
-              "warning"
-            ? "!"
-            : "×";
+    item.innerHTML = `
+      <div class="support-diagnostic-symbol">${symbol}</div>
 
-      item.innerHTML = `
-        <div class="support-diagnostic-symbol">
-          ${symbol}
-        </div>
+      <div>
+        <h4>${escapeHtml(issue.title)}</h4>
+        <p>${escapeHtml(issue.description)}</p>
+      </div>
+    `;
 
-        <div>
-          <h4>
-            ${escapeHtml(
-              issue.title
-            )}
-          </h4>
-
-          <p>
-            ${escapeHtml(
-              issue.description
-            )}
-          </p>
-        </div>
-      `;
-
-      diagnosticList.appendChild(
-        item
-      );
-    }
-  );
+    diagnosticList.appendChild(item);
+  });
 }
 
 /* =====================================================
@@ -912,36 +621,21 @@ function renderDiagnostics() {
 
 function openCreateStationModal() {
   createStationForm.reset();
+  createStationRole.value = "admin";
+  createStationModal.classList.remove("hidden");
 
-  createStationRole.value =
-    "admin";
-
-  createStationModal.classList.remove(
-    "hidden"
-  );
-
-  window.setTimeout(
-    function () {
-      createStationName.focus();
-    },
-    50
-  );
+  window.setTimeout(function () {
+    createStationName.focus();
+  }, 50);
 }
 
 function closeCreateStationModal() {
-  createStationModal.classList.add(
-    "hidden"
-  );
-
+  createStationModal.classList.add("hidden");
   createStationForm.reset();
-
-  createStationRole.value =
-    "admin";
+  createStationRole.value = "admin";
 }
 
-async function getFunctionErrorMessage(
-  error
-) {
+async function getFunctionErrorMessage(error) {
   if (!error) {
     return "Ocurrió un error inesperado.";
   }
@@ -949,28 +643,17 @@ async function getFunctionErrorMessage(
   try {
     if (
       error.context &&
-      typeof error.context.json ===
-        "function"
+      typeof error.context.json === "function"
     ) {
       const body =
         await error.context.json();
 
-      if (
-        body &&
-        body.error
-      ) {
-        return String(
-          body.error
-        );
+      if (body && body.error) {
+        return String(body.error);
       }
 
-      if (
-        body &&
-        body.message
-      ) {
-        return String(
-          body.message
-        );
+      if (body && body.message) {
+        return String(body.message);
       }
     }
   } catch {
@@ -983,12 +666,10 @@ async function getFunctionErrorMessage(
   );
 }
 
-async function invokeSupportProvision(
-  body
-) {
+async function invokeSupportProvision(body) {
   const { data, error } =
     await supabase.functions.invoke(
-      "clever-service",
+      "soporte-altas",
       {
         body
       }
@@ -996,16 +677,11 @@ async function invokeSupportProvision(
 
   if (error) {
     throw new Error(
-      await getFunctionErrorMessage(
-        error
-      )
+      await getFunctionErrorMessage(error)
     );
   }
 
-  if (
-    !data ||
-    data.ok !== true
-  ) {
+  if (!data || data.ok !== true) {
     throw new Error(
       data && data.error
         ? data.error
@@ -1056,7 +732,6 @@ async function createStationWithUser(
       "Ingresá el nombre de la estación.",
       "error"
     );
-
     return;
   }
 
@@ -1071,13 +746,10 @@ async function createStationWithUser(
       credentialError,
       "error"
     );
-
     return;
   }
 
-  createStationButton.disabled =
-    true;
-
+  createStationButton.disabled = true;
   createStationButton.textContent =
     "Creando...";
 
@@ -1086,7 +758,6 @@ async function createStationWithUser(
       await invokeSupportProvision({
         action:
           "create_station_with_user",
-
         stationName,
         email,
         password,
@@ -1113,9 +784,7 @@ async function createStationWithUser(
       "error"
     );
   } finally {
-    createStationButton.disabled =
-      false;
-
+    createStationButton.disabled = false;
     createStationButton.textContent =
       "Crear estación y usuario";
   }
@@ -1150,13 +819,10 @@ async function createNewUserForSelectedStation(
       credentialError,
       "error"
     );
-
     return;
   }
 
-  createUserButton.disabled =
-    true;
-
+  createUserButton.disabled = true;
   createUserButton.textContent =
     "Creando...";
 
@@ -1164,19 +830,15 @@ async function createNewUserForSelectedStation(
     await invokeSupportProvision({
       action:
         "create_user_for_station",
-
       stationId:
         state.selectedStation.id,
-
       email,
       password,
       role
     });
 
     createUserForm.reset();
-
-    createUserRole.value =
-      "admin";
+    createUserRole.value = "admin";
 
     showToast(
       "Usuario creado y asignado correctamente.",
@@ -1193,13 +855,12 @@ async function createNewUserForSelectedStation(
       "error"
     );
   } finally {
-    createUserButton.disabled =
-      false;
-
+    createUserButton.disabled = false;
     createUserButton.textContent =
       "Crear usuario";
   }
 }
+
 
 /* =====================================================
    USUARIOS
@@ -1208,171 +869,95 @@ async function createNewUserForSelectedStation(
 function renderUsers() {
   userList.innerHTML = "";
 
-  if (
-    state.users.length === 0
-  ) {
+  if (state.users.length === 0) {
     userList.innerHTML =
       '<div class="support-empty-small">No hay usuarios asignados.</div>';
-
     return;
   }
 
-  state.users.forEach(
-    function (user) {
-      const row =
-        document.createElement(
-          "article"
-        );
+  state.users.forEach(function (user) {
+    const row = document.createElement("article");
+    row.className = "support-user-row";
 
-      row.className =
-        "support-user-row";
-
-      row.innerHTML = `
-        <div>
-          <div class="support-user-email">
-            ${escapeHtml(
-              user.email ||
-                "Sin email"
-            )}
-          </div>
-
-          <div class="support-user-id">
-            ${escapeHtml(
-              user.user_id
-            )}
-          </div>
+    row.innerHTML = `
+      <div>
+        <div class="support-user-email">
+          ${escapeHtml(user.email || "Sin email")}
         </div>
 
-        <select
-          data-user-role="${user.user_id}"
+        <div class="support-user-id">
+          ${escapeHtml(user.user_id)}
+        </div>
+      </div>
+
+      <select data-user-role="${user.user_id}">
+        <option value="editor" ${user.rol === "editor" ? "selected" : ""}>
+          Editor
+        </option>
+
+        <option value="admin" ${user.rol === "admin" ? "selected" : ""}>
+          Administrador
+        </option>
+      </select>
+
+      <div class="support-row-actions">
+        <button
+          class="support-secondary-button"
+          data-save-role="${user.user_id}"
         >
-          <option
-            value="editor"
-            ${
-              user.rol === "editor"
-                ? "selected"
-                : ""
-            }
-          >
-            Editor
-          </option>
+          Guardar rol
+        </button>
 
-          <option
-            value="admin"
-            ${
-              user.rol === "admin"
-                ? "selected"
-                : ""
-            }
-          >
-            Administrador
-          </option>
-        </select>
+        <button
+          class="support-danger-button"
+          data-remove-user="${user.user_id}"
+        >
+          Quitar acceso
+        </button>
+      </div>
+    `;
 
-        <div class="support-row-actions">
-          <button
-            class="support-secondary-button"
-            data-save-role="${user.user_id}"
-          >
-            Guardar rol
-          </button>
+    userList.appendChild(row);
+  });
 
-          <button
-            class="support-danger-button"
-            data-remove-user="${user.user_id}"
-          >
-            Quitar acceso
-          </button>
-        </div>
-      `;
+  document.querySelectorAll("[data-save-role]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      updateUserRole(button.dataset.saveRole);
+    });
+  });
 
-      userList.appendChild(
-        row
-      );
+  document.querySelectorAll("[data-remove-user]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      removeUserAccess(button.dataset.removeUser);
+    });
+  });
+}
+
+async function assignExistingUser(event) {
+  event.preventDefault();
+
+  if (!state.selectedStation) return;
+
+  const email = assignUserEmail.value.trim();
+  const role = assignUserRole.value;
+
+  if (!email) return;
+
+  const submitButton = assignUserForm.querySelector('button[type="submit"]');
+  submitButton.disabled = true;
+  submitButton.textContent = "Asociando...";
+
+  const { error } = await supabase.rpc(
+    "soporte_asignar_usuario_existente",
+    {
+      p_estacion_id: state.selectedStation.id,
+      p_email: email,
+      p_rol: role
     }
   );
 
-  document
-    .querySelectorAll(
-      "[data-save-role]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            updateUserRole(
-              button.dataset
-                .saveRole
-            );
-          }
-        );
-      }
-    );
-
-  document
-    .querySelectorAll(
-      "[data-remove-user]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            removeUserAccess(
-              button.dataset
-                .removeUser
-            );
-          }
-        );
-      }
-    );
-}
-
-async function assignExistingUser(
-  event
-) {
-  event.preventDefault();
-
-  if (!state.selectedStation) {
-    return;
-  }
-
-  const email =
-    assignUserEmail.value.trim();
-
-  const role =
-    assignUserRole.value;
-
-  if (!email) {
-    return;
-  }
-
-  const submitButton =
-    assignUserForm.querySelector(
-      'button[type="submit"]'
-    );
-
-  submitButton.disabled = true;
-  submitButton.textContent =
-    "Asociando...";
-
-  const { error } =
-    await supabase.rpc(
-      "soporte_asignar_usuario_existente",
-      {
-        p_estacion_id:
-          state.selectedStation.id,
-
-        p_email: email,
-
-        p_rol: role
-      }
-    );
-
   submitButton.disabled = false;
-  submitButton.textContent =
-    "Asociar usuario";
+  submitButton.textContent = "Asociar usuario";
 
   if (error) {
     showToast(
@@ -1380,130 +965,67 @@ async function assignExistingUser(
         "No se pudo asociar el usuario. Verificá que exista en Authentication.",
       "error"
     );
-
     return;
   }
 
   assignUserEmail.value = "";
-
-  showToast(
-    "Usuario asociado correctamente.",
-    "success"
-  );
-
-  await selectStation(
-    state.selectedStation.id
-  );
+  showToast("Usuario asociado correctamente.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
-async function updateUserRole(
-  userId
-) {
-  if (!state.selectedStation) {
-    return;
-  }
+async function updateUserRole(userId) {
+  if (!state.selectedStation) return;
 
   const select =
-    document.querySelector(
-      `[data-user-role="${userId}"]`
-    );
+    document.querySelector(`[data-user-role="${userId}"]`);
 
-  const { error } =
-    await supabase.rpc(
-      "soporte_actualizar_rol",
-      {
-        p_estacion_id:
-          state.selectedStation.id,
-
-        p_user_id:
-          userId,
-
-        p_rol:
-          select.value
-      }
-    );
+  const { error } = await supabase.rpc(
+    "soporte_actualizar_rol",
+    {
+      p_estacion_id: state.selectedStation.id,
+      p_user_id: userId,
+      p_rol: select.value
+    }
+  );
 
   if (error) {
-    showToast(
-      error.message ||
-        "No se pudo cambiar el rol.",
-      "error"
-    );
-
+    showToast(error.message || "No se pudo cambiar el rol.", "error");
     return;
   }
 
-  showToast(
-    "Rol actualizado.",
-    "success"
-  );
-
-  await selectStation(
-    state.selectedStation.id
-  );
+  showToast("Rol actualizado.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
-async function removeUserAccess(
-  userId
-) {
-  if (!state.selectedStation) {
-    return;
-  }
+async function removeUserAccess(userId) {
+  if (!state.selectedStation) return;
 
   const user =
-    state.users.find(
-      function (item) {
-        return (
-          item.user_id === userId
-        );
-      }
-    );
+    state.users.find(function (item) {
+      return item.user_id === userId;
+    });
 
-  const confirmed =
-    confirm(
-      `¿Querés quitarle a ${
-        user
-          ? user.email
-          : "este usuario"
-      } el acceso a ${
-        state.selectedStation.nombre
-      }?`
-    );
+  const confirmed = confirm(
+    `¿Querés quitarle a ${user ? user.email : "este usuario"} el acceso a ${state.selectedStation.nombre}?`
+  );
 
-  if (!confirmed) {
-    return;
-  }
+  if (!confirmed) return;
 
-  const { error } =
-    await supabase.rpc(
-      "soporte_quitar_usuario",
-      {
-        p_estacion_id:
-          state.selectedStation.id,
-
-        p_user_id:
-          userId
-      }
-    );
+  const { error } = await supabase.rpc(
+    "soporte_quitar_usuario",
+    {
+      p_estacion_id: state.selectedStation.id,
+      p_user_id: userId
+    }
+  );
 
   if (error) {
-    showToast(
-      error.message ||
-        "No se pudo quitar el acceso.",
-      "error"
-    );
-
+    showToast(error.message || "No se pudo quitar el acceso.", "error");
     return;
   }
 
-  showToast(
-    "Acceso eliminado.",
-    "success"
-  );
-
-  await selectStation(
-    state.selectedStation.id
-  );
+  showToast("Acceso eliminado.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
 /* =====================================================
@@ -1513,437 +1035,349 @@ async function removeUserAccess(
 function renderScreens() {
   screenList.innerHTML = "";
 
-  if (
-    state.screens.length === 0
-  ) {
+  if (state.screens.length === 0) {
     screenList.innerHTML =
       '<div class="support-empty-small">No hay televisiones creadas.</div>';
-
     return;
   }
 
-  state.screens.forEach(
-    function (screen) {
-      const card =
-        document.createElement(
-          "article"
-        );
+  state.screens.forEach(function (screen) {
+    const card = document.createElement("article");
+    card.className = "support-screen-card";
 
-      card.className =
-        "support-screen-card";
+    if (!screen.activo) {
+      card.classList.add("inactive");
+    }
 
-      if (!screen.activo) {
-        card.classList.add(
-          "inactive"
-        );
-      }
-
-      card.innerHTML = `
-        <div class="support-screen-card-header">
-          <div>
-            <h4>
-              ${escapeHtml(
-                screen.nombre
-              )}
-            </h4>
-
-            <p>
-              ${escapeHtml(
-                screen.orientacion
-              )} ·
-              ${Number(
-                screen.promociones ||
-                  0
-              )} promoción(es)
-            </p>
-          </div>
-
-          <div class="support-screen-statuses">
-            <span
-              class="support-status-pill ${
-                screen.activo
-                  ? "active"
-                  : "inactive"
-              }"
-            >
-              ${
-                screen.activo
-                  ? "Habilitada"
-                  : "Desactivada"
-              }
-            </span>
-          </div>
+    card.innerHTML = `
+      <div class="support-screen-card-header">
+        <div>
+          <h4>${escapeHtml(screen.nombre)}</h4>
+          <p>
+            ${escapeHtml(screen.orientacion)} ·
+            ${Number(screen.promociones || 0)} promoción(es)
+          </p>
         </div>
 
-        <div class="support-screen-form">
-          <div>
-            <label
-              for="screen-name-${screen.id}"
-            >
-              Nombre
-            </label>
+        <div class="support-screen-statuses">
+          <span class="support-status-pill ${screen.activo ? "active" : "inactive"}">
+            ${screen.activo ? "Habilitada" : "Desactivada"}
+          </span>
+        </div>
+      </div>
 
-            <input
-              id="screen-name-${screen.id}"
-              data-screen-name="${screen.id}"
-              type="text"
-              value="${escapeAttribute(
-                screen.nombre
-              )}"
-            >
-          </div>
-
-          <div>
-            <label
-              for="screen-duration-${screen.id}"
-            >
-              Segundos
-            </label>
-
-            <input
-              id="screen-duration-${screen.id}"
-              data-screen-duration="${screen.id}"
-              type="number"
-              min="3"
-              max="60"
-              value="${Number(
-                screen.duracion_imagen ||
-                  7
-              )}"
-            >
-          </div>
+      <div class="support-screen-form">
+        <div>
+          <label for="screen-name-${screen.id}">Nombre</label>
+          <input
+            id="screen-name-${screen.id}"
+            data-screen-name="${screen.id}"
+            type="text"
+            value="${escapeAttribute(screen.nombre)}"
+          >
         </div>
 
-        <div class="support-screen-actions">
-          <button
-            class="support-primary-button"
-            data-save-screen="${screen.id}"
+        <div>
+          <label for="screen-duration-${screen.id}">Segundos</label>
+          <input
+            id="screen-duration-${screen.id}"
+            data-screen-duration="${screen.id}"
+            type="number"
+            min="3"
+            max="60"
+            value="${Number(screen.duracion_imagen || 7)}"
           >
-            Guardar cambios
-          </button>
-
-          <button
-            class="support-secondary-button"
-            data-open-screen="${screen.id}"
-          >
-            Abrir
-          </button>
-
-          <button
-            class="support-secondary-button"
-            data-copy-screen="${screen.id}"
-          >
-            Copiar enlace
-          </button>
-
-          <button
-            class="${
-              screen.activo
-                ? "support-danger-button"
-                : "support-ghost-button"
-            }"
-            data-toggle-screen="${screen.id}"
-          >
-            ${
-              screen.activo
-                ? "Desactivar"
-                : "Activar"
-            }
-          </button>
         </div>
-      `;
+      </div>
 
-      screenList.appendChild(
-        card
-      );
+      <div class="support-screen-actions">
+        <button
+          class="support-primary-button"
+          data-save-screen="${screen.id}"
+        >
+          Guardar cambios
+        </button>
+
+        <button
+          class="support-secondary-button"
+          data-open-screen="${screen.id}"
+        >
+          Abrir
+        </button>
+
+        <button
+          class="support-secondary-button"
+          data-copy-screen="${screen.id}"
+        >
+          Copiar enlace
+        </button>
+
+        <button
+          class="${screen.activo ? "support-danger-button" : "support-ghost-button"}"
+          data-toggle-screen="${screen.id}"
+        >
+          ${screen.activo ? "Desactivar" : "Activar"}
+        </button>
+      </div>
+    `;
+
+    screenList.appendChild(card);
+  });
+
+  document.querySelectorAll("[data-save-screen]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      saveScreen(button.dataset.saveScreen);
+    });
+  });
+
+  document.querySelectorAll("[data-open-screen]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      openScreen(button.dataset.openScreen);
+    });
+  });
+
+  document.querySelectorAll("[data-copy-screen]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      copyScreenLink(button.dataset.copyScreen);
+    });
+  });
+
+  document.querySelectorAll("[data-toggle-screen]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      toggleScreen(button.dataset.toggleScreen);
+    });
+  });
+}
+
+async function saveScreen(screenId) {
+  const nameInput =
+    document.querySelector(`[data-screen-name="${screenId}"]`);
+
+  const durationInput =
+    document.querySelector(`[data-screen-duration="${screenId}"]`);
+
+  const screen =
+    state.screens.find(function (item) {
+      return item.id === screenId;
+    });
+
+  if (!screen) return;
+
+  const name = nameInput.value.trim();
+  const duration = Number(durationInput.value);
+
+  if (!name) {
+    showToast("El nombre de la televisión no puede quedar vacío.", "error");
+    return;
+  }
+
+  if (!Number.isFinite(duration) || duration < 3 || duration > 60) {
+    showToast("La duración debe estar entre 3 y 60 segundos.", "error");
+    return;
+  }
+
+  const { error } = await supabase.rpc(
+    "soporte_actualizar_pantalla",
+    {
+      p_pantalla_id: screenId,
+      p_nombre: name,
+      p_duracion: duration,
+      p_activo: screen.activo
     }
   );
 
-  document
-    .querySelectorAll(
-      "[data-save-screen]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            saveScreen(
-              button.dataset
-                .saveScreen
-            );
-          }
-        );
-      }
-    );
+  if (error) {
+    showToast(error.message || "No se pudo actualizar la televisión.", "error");
+    return;
+  }
 
-  document
-    .querySelectorAll(
-      "[data-open-screen]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            openScreen(
-              button.dataset
-                .openScreen
-            );
-          }
-        );
-      }
-    );
-
-  document
-    .querySelectorAll(
-      "[data-copy-screen]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            copyScreenLink(
-              button.dataset
-                .copyScreen
-            );
-          }
-        );
-      }
-    );
-
-  document
-    .querySelectorAll(
-      "[data-toggle-screen]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            toggleScreen(
-              button.dataset
-                .toggleScreen
-            );
-          }
-        );
-      }
-    );
+  showToast("Televisión actualizada.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
-async function saveScreen(
-  screenId
-) {
-  const nameInput =
-    document.querySelector(
-      `[data-screen-name="${screenId}"]`
-    );
-
-  const durationInput =
-    document.querySelector(
-      `[data-screen-duration="${screenId}"]`
-    );
-
+async function toggleScreen(screenId) {
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id === screenId
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === screenId;
+    });
 
-  if (!screen) {
-    return;
-  }
+  if (!screen) return;
 
-  const name =
-    nameInput.value.trim();
-
-  const duration =
-    Number(
-      durationInput.value
-    );
-
-  if (!name) {
-    showToast(
-      "El nombre de la televisión no puede quedar vacío.",
-      "error"
-    );
-
-    return;
-  }
-
-  if (
-    !Number.isFinite(duration) ||
-    duration < 3 ||
-    duration > 60
-  ) {
-    showToast(
-      "La duración debe estar entre 3 y 60 segundos.",
-      "error"
-    );
-
-    return;
-  }
-
-  const { error } =
-    await supabase.rpc(
-      "soporte_actualizar_pantalla",
-      {
-        p_pantalla_id:
-          screenId,
-
-        p_nombre:
-          name,
-
-        p_duracion:
-          duration,
-
-        p_activo:
-          screen.activo
-      }
-    );
+  const { error } = await supabase.rpc(
+    "soporte_actualizar_pantalla",
+    {
+      p_pantalla_id: screenId,
+      p_nombre: screen.nombre,
+      p_duracion: Number(screen.duracion_imagen || 7),
+      p_activo: !screen.activo
+    }
+  );
 
   if (error) {
-    showToast(
-      error.message ||
-        "No se pudo actualizar la televisión.",
-      "error"
-    );
-
+    showToast(error.message || "No se pudo cambiar el estado.", "error");
     return;
   }
 
   showToast(
-    "Televisión actualizada.",
+    screen.activo ? "Televisión desactivada." : "Televisión activada.",
     "success"
   );
 
-  await selectStation(
-    state.selectedStation.id
-  );
+  await selectStation(state.selectedStation.id);
 }
 
-async function toggleScreen(
-  screenId
-) {
+function openScreen(screenId) {
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id === screenId
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === screenId;
+    });
 
-  if (!screen) {
-    return;
-  }
-
-  const { error } =
-    await supabase.rpc(
-      "soporte_actualizar_pantalla",
-      {
-        p_pantalla_id:
-          screenId,
-
-        p_nombre:
-          screen.nombre,
-
-        p_duracion:
-          Number(
-            screen.duracion_imagen ||
-              7
-          ),
-
-        p_activo:
-          !screen.activo
-      }
-    );
-
-  if (error) {
-    showToast(
-      error.message ||
-        "No se pudo cambiar el estado.",
-      "error"
-    );
-
-    return;
-  }
-
-  showToast(
-    screen.activo
-      ? "Televisión desactivada."
-      : "Televisión activada.",
-    "success"
-  );
-
-  await selectStation(
-    state.selectedStation.id
-  );
-}
-
-function openScreen(
-  screenId
-) {
-  const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id === screenId
-        );
-      }
-    );
-
-  if (!screen) {
-    return;
-  }
+  if (!screen) return;
 
   window.open(
-    `/tv/${encodeURIComponent(
-      screen.codigo
-    )}`,
+    `/tv/${encodeURIComponent(screen.codigo)}`,
     "_blank",
     "noopener"
   );
 }
 
-async function copyScreenLink(
-  screenId
-) {
+async function copyScreenLink(screenId) {
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id === screenId
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === screenId;
+    });
 
-  if (!screen) {
-    return;
-  }
+  if (!screen) return;
 
   const url =
     `${window.location.origin}/tv/${screen.codigo}`;
 
   try {
-    await navigator.clipboard.writeText(
-      url
-    );
-
-    showToast(
-      "Enlace copiado.",
-      "success"
-    );
+    await navigator.clipboard.writeText(url);
+    showToast("Enlace copiado.", "success");
   } catch {
-    showToast(
-      url,
-      ""
+    showToast(url, "");
+  }
+}
+
+/* =====================================================
+   EDICIÓN DE PROMOCIONES
+===================================================== */
+
+function supportNormalizeTime(value) {
+  if (!value) return "";
+  return String(value).slice(0, 5);
+}
+
+function supportPromoAllDay(promo) {
+  return !promo.hora_desde || !promo.hora_hasta;
+}
+
+function supportPromoScheduleLabel(promo) {
+  if (supportPromoAllDay(promo)) {
+    return "Todo el día";
+  }
+
+  return `${supportNormalizeTime(promo.hora_desde)} a ${supportNormalizeTime(promo.hora_hasta)}`;
+}
+
+function supportDestinationOptions(promo) {
+  const options = [];
+
+  if (promo.pantalla_id === null) {
+    options.push(
+      '<option value="global" selected>Todas las televisiones</option>'
     );
   }
+
+  state.screens.forEach(function (screen) {
+    options.push(`
+      <option
+        value="${escapeAttribute(screen.id)}"
+        ${promo.pantalla_id === screen.id ? "selected" : ""}
+      >
+        ${escapeHtml(screen.nombre)}${screen.activo ? "" : " (desactivada)"}
+      </option>
+    `);
+  });
+
+  return options.join("");
+}
+
+async function savePromotionEdit(promoId, panel, button) {
+  const promo = state.promos.find(function (item) {
+    return item.id === promoId;
+  });
+
+  if (!promo || !panel) return;
+
+  const destination = panel.querySelector("[data-support-edit-destination]");
+  const allDay = panel.querySelector("[data-support-edit-all-day]");
+  const from = panel.querySelector("[data-support-edit-from]");
+  const to = panel.querySelector("[data-support-edit-to]");
+
+  if (!destination || !allDay || !from || !to) return;
+
+  const screenId =
+    destination.value === "global"
+      ? null
+      : destination.value;
+
+  if (
+    screenId !== null &&
+    !state.screens.some(function (screen) {
+      return screen.id === screenId;
+    })
+  ) {
+    showToast("La televisión elegida no pertenece a esta estación.", "error");
+    return;
+  }
+
+  let fromValue = null;
+  let toValue = null;
+
+  if (!allDay.checked) {
+    fromValue = from.value;
+    toValue = to.value;
+
+    if (!fromValue || !toValue) {
+      showToast("Elegí la hora de inicio y de finalización.", "error");
+      return;
+    }
+
+    if (fromValue === toValue) {
+      showToast(
+        "La hora de inicio y la hora de finalización no pueden ser iguales.",
+        "error"
+      );
+      return;
+    }
+  }
+
+  button.disabled = true;
+  const oldText = button.textContent;
+  button.textContent = "Guardando...";
+
+  const { error } = await supabase.rpc(
+    "editar_promocion_estacion",
+    {
+      p_promocion_id: promoId,
+      p_pantalla_id: screenId,
+      p_hora_desde: fromValue,
+      p_hora_hasta: toValue
+    }
+  );
+
+  button.disabled = false;
+  button.textContent = oldText;
+
+  if (error) {
+    showToast(error.message || "No se pudo actualizar la promoción.", "error");
+    return;
+  }
+
+  showToast("Promoción actualizada correctamente.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
 /* =====================================================
@@ -1951,513 +1385,402 @@ async function copyScreenLink(
 ===================================================== */
 
 function populatePromoFilter() {
-  const current =
-    promoScreenFilter.value;
+  const current = promoScreenFilter.value;
 
   promoScreenFilter.innerHTML =
     '<option value="all">Todas las televisiones</option>' +
     '<option value="global">Promociones generales</option>';
 
-  state.screens.forEach(
-    function (screen) {
-      const option =
-        document.createElement(
-          "option"
-        );
-
-      option.value =
-        screen.id;
-
-      option.textContent =
-        screen.nombre;
-
-      promoScreenFilter.appendChild(
-        option
-      );
-    }
-  );
+  state.screens.forEach(function (screen) {
+    const option = document.createElement("option");
+    option.value = screen.id;
+    option.textContent = screen.nombre;
+    promoScreenFilter.appendChild(option);
+  });
 
   if (
-    Array.from(
-      promoScreenFilter.options
-    ).some(
-      function (option) {
-        return (
-          option.value ===
-          current
-        );
-      }
-    )
+    Array.from(promoScreenFilter.options).some(function (option) {
+      return option.value === current;
+    })
   ) {
-    promoScreenFilter.value =
-      current;
+    promoScreenFilter.value = current;
   }
 }
 
 function renderPromotions() {
-  const target =
-    promoScreenFilter.value;
+  const target = promoScreenFilter.value;
+  const query = promoSearch.value.trim().toLowerCase();
 
-  const query =
-    promoSearch.value
-      .trim()
+  const filtered = state.promos.filter(function (promo) {
+    const matchesTarget =
+      target === "all" ||
+      (target === "global" && promo.pantalla_id === null) ||
+      promo.pantalla_id === target;
+
+    const haystack = [
+      promo.pantalla_nombre || "",
+      promo.tipo || "",
+      promo.path || "",
+      promo.path_horizontal || "",
+      promo.path_vertical || ""
+    ]
+      .join(" ")
       .toLowerCase();
 
-  const filtered =
-    state.promos.filter(
-      function (promo) {
-        const matchesTarget =
-          target === "all" ||
-          (
-            target === "global" &&
-            promo.pantalla_id ===
-              null
-          ) ||
-          promo.pantalla_id ===
-            target;
-
-        const haystack = [
-          promo.pantalla_nombre ||
-            "",
-          promo.tipo || "",
-          promo.path || "",
-          promo.path_horizontal ||
-            "",
-          promo.path_vertical ||
-            ""
-        ]
-          .join(" ")
-          .toLowerCase();
-
-        return (
-          matchesTarget &&
-          haystack.includes(
-            query
-          )
-        );
-      }
-    );
+    return matchesTarget && haystack.includes(query);
+  });
 
   promoList.innerHTML = "";
 
-  if (
-    filtered.length === 0
-  ) {
+  if (filtered.length === 0) {
     promoList.innerHTML =
       '<div class="support-empty-small">No hay promociones para este filtro.</div>';
-
     return;
   }
 
-  filtered.forEach(
-    function (promo) {
-      const url =
-        getPromoUrl(promo);
+  filtered.forEach(function (promo) {
+    const url = getPromoUrl(promo);
+    const type = getPromoType(promo);
+    const path = getPromoPath(promo);
 
-      const type =
-        getPromoType(promo);
+    const card = document.createElement("article");
+    card.className = "support-promo-card";
 
-      const path =
-        getPromoPath(promo);
+    if (!promo.activo) {
+      card.classList.add("inactive");
+    }
 
-      const card =
-        document.createElement(
-          "article"
-        );
+    let preview =
+      '<div class="support-promo-preview">Sin archivo disponible</div>';
 
-      card.className =
-        "support-promo-card";
+    if (url && type === "video") {
+      preview = `
+        <div class="support-promo-preview">
+          <video src="${escapeAttribute(url)}" muted preload="metadata"></video>
+        </div>
+      `;
+    } else if (url) {
+      preview = `
+        <div class="support-promo-preview">
+          <img
+            src="${escapeAttribute(url)}"
+            alt="Vista previa"
+            loading="lazy"
+          >
+        </div>
+      `;
+    }
 
-      if (!promo.activo) {
-        card.classList.add(
-          "inactive"
-        );
-      }
+    card.innerHTML = `
+      ${preview}
 
-      let preview =
-        '<div class="support-promo-preview">Sin archivo disponible</div>';
+      <div class="support-promo-content">
+        <div class="support-promo-card-header">
+          <div>
+            <h4>
+              ${promo.pantalla_id
+                ? escapeHtml(promo.pantalla_nombre || "Televisión")
+                : "Todas las televisiones"}
+            </h4>
 
-      if (
-        url &&
-        type === "video"
-      ) {
-        preview = `
-          <div class="support-promo-preview">
-            <video
-              src="${escapeAttribute(
-                url
-              )}"
-              muted
-              preload="metadata"
-            ></video>
+            <p>
+              ${escapeHtml(type || "archivo")} · Orden ${Number(promo.orden || 1)}
+            </p>
           </div>
-        `;
-      } else if (url) {
-        preview = `
-          <div class="support-promo-preview">
-            <img
-              src="${escapeAttribute(
-                url
-              )}"
-              alt="Vista previa"
-              loading="lazy"
-            >
-          </div>
-        `;
-      }
 
-      card.innerHTML = `
-        ${preview}
+          <span class="support-status-pill ${promo.activo ? "active" : "inactive"}">
+            ${promo.activo ? "Activa" : "Desactivada"}
+          </span>
+        </div>
 
-        <div class="support-promo-content">
-          <div class="support-promo-card-header">
+        <p class="support-promo-path">
+          ${escapeHtml(path || "Sin ruta")}
+        </p>
+
+        <p class="support-promo-schedule">
+          <strong>Horario:</strong>
+          ${escapeHtml(supportPromoScheduleLabel(promo))}
+        </p>
+
+        <div class="support-row-actions">
+          ${url
+            ? `<button class="support-secondary-button" data-open-promo="${promo.id}">Abrir archivo</button>`
+            : ""}
+
+          <button
+            class="support-secondary-button"
+            data-edit-promo="${promo.id}"
+          >
+            Editar
+          </button>
+
+          <button
+            class="${promo.activo ? "support-danger-button" : "support-ghost-button"}"
+            data-toggle-promo="${promo.id}"
+          >
+            ${promo.activo ? "Desactivar" : "Activar"}
+          </button>
+
+          <button
+            class="support-danger-button"
+            data-delete-promo="${promo.id}"
+          >
+            Eliminar
+          </button>
+        </div>
+
+        <div
+          class="support-promo-edit-panel hidden"
+          data-support-edit-panel="${promo.id}"
+        >
+          <div class="support-promo-edit-grid">
             <div>
-              <h4>
-                ${
-                  promo.pantalla_id
-                    ? escapeHtml(
-                        promo.pantalla_nombre ||
-                          "Televisión"
-                      )
-                    : "Todas las televisiones"
-                }
-              </h4>
-
-              <p>
-                ${escapeHtml(
-                  type ||
-                    "archivo"
-                )} ·
-                Orden ${Number(
-                  promo.orden || 1
-                )}
-              </p>
+              <label>Mostrar en</label>
+              <select data-support-edit-destination>
+                ${supportDestinationOptions(promo)}
+              </select>
             </div>
 
-            <span
-              class="support-status-pill ${
-                promo.activo
-                  ? "active"
-                  : "inactive"
-              }"
-            >
-              ${
-                promo.activo
-                  ? "Activa"
-                  : "Desactivada"
-              }
-            </span>
+            <label class="support-promo-all-day">
+              <input
+                type="checkbox"
+                data-support-edit-all-day
+                ${supportPromoAllDay(promo) ? "checked" : ""}
+              >
+              <span>Todo el día</span>
+            </label>
+
+            <div>
+              <label>Desde</label>
+              <input
+                type="time"
+                data-support-edit-from
+                value="${escapeAttribute(supportNormalizeTime(promo.hora_desde))}"
+                ${supportPromoAllDay(promo) ? "disabled" : ""}
+              >
+            </div>
+
+            <div>
+              <label>Hasta</label>
+              <input
+                type="time"
+                data-support-edit-to
+                value="${escapeAttribute(supportNormalizeTime(promo.hora_hasta))}"
+                ${supportPromoAllDay(promo) ? "disabled" : ""}
+              >
+            </div>
           </div>
 
-          <p class="support-promo-path">
-            ${escapeHtml(
-              path ||
-                "Sin ruta"
-            )}
+          <p class="support-help support-help-tight">
+            Podés cambiar el destino y el horario sin volver a subir el archivo.
           </p>
 
-          <div class="support-row-actions">
-            ${
-              url
-                ? `
-                  <button
-                    class="support-secondary-button"
-                    data-open-promo="${promo.id}"
-                  >
-                    Abrir archivo
-                  </button>
-                `
-                : ""
-            }
-
+          <div class="support-row-actions support-promo-edit-actions">
             <button
-              class="${
-                promo.activo
-                  ? "support-danger-button"
-                  : "support-ghost-button"
-              }"
-              data-toggle-promo="${promo.id}"
+              class="support-primary-button"
+              data-support-save-edit="${promo.id}"
             >
-              ${
-                promo.activo
-                  ? "Desactivar"
-                  : "Activar"
-              }
+              Guardar cambios
             </button>
 
             <button
-              class="support-danger-button"
-              data-delete-promo="${promo.id}"
+              class="support-secondary-button"
+              data-support-cancel-edit="${promo.id}"
             >
-              Eliminar
+              Cancelar
             </button>
           </div>
         </div>
-      `;
+      </div>
+    `;
 
-      promoList.appendChild(
-        card
+    promoList.appendChild(card);
+  });
+
+  document.querySelectorAll("[data-edit-promo]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const panel = document.querySelector(
+        `[data-support-edit-panel="${button.dataset.editPromo}"]`
       );
+
+      if (panel) {
+        panel.classList.toggle("hidden");
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-support-edit-all-day]").forEach(function (checkbox) {
+    checkbox.addEventListener("change", function () {
+      const panel = checkbox.closest("[data-support-edit-panel]");
+      if (!panel) return;
+
+      const from = panel.querySelector("[data-support-edit-from]");
+      const to = panel.querySelector("[data-support-edit-to]");
+
+      if (from) from.disabled = checkbox.checked;
+      if (to) to.disabled = checkbox.checked;
+    });
+  });
+
+  document.querySelectorAll("[data-support-cancel-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const panel = document.querySelector(
+        `[data-support-edit-panel="${button.dataset.supportCancelEdit}"]`
+      );
+
+      if (panel) {
+        panel.classList.add("hidden");
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-support-save-edit]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const id = button.dataset.supportSaveEdit;
+      const panel = document.querySelector(
+        `[data-support-edit-panel="${id}"]`
+      );
+
+      savePromotionEdit(id, panel, button);
+    });
+  });
+
+  document.querySelectorAll("[data-open-promo]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      const promo =
+        state.promos.find(function (item) {
+          return item.id === button.dataset.openPromo;
+        });
+
+      const url = promo ? getPromoUrl(promo) : null;
+
+      if (url) {
+        window.open(url, "_blank", "noopener");
+      }
+    });
+  });
+
+  document.querySelectorAll("[data-toggle-promo]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      togglePromotion(button.dataset.togglePromo);
+    });
+  });
+
+  document.querySelectorAll("[data-delete-promo]").forEach(function (button) {
+    button.addEventListener("click", function () {
+      deletePromotion(button.dataset.deletePromo);
+    });
+  });
+}
+
+async function togglePromotion(promoId) {
+  const promo =
+    state.promos.find(function (item) {
+      return item.id === promoId;
+    });
+
+  if (!promo) return;
+
+  const { error } = await supabase.rpc(
+    "soporte_actualizar_promocion",
+    {
+      p_promocion_id: promoId,
+      p_activo: !promo.activo
     }
   );
 
-  document
-    .querySelectorAll(
-      "[data-open-promo]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            const promo =
-              state.promos.find(
-                function (item) {
-                  return (
-                    item.id ===
-                    button.dataset
-                      .openPromo
-                  );
-                }
-              );
-
-            const url =
-              promo
-                ? getPromoUrl(
-                    promo
-                  )
-                : null;
-
-            if (url) {
-              window.open(
-                url,
-                "_blank",
-                "noopener"
-              );
-            }
-          }
-        );
-      }
-    );
-
-  document
-    .querySelectorAll(
-      "[data-toggle-promo]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            togglePromotion(
-              button.dataset
-                .togglePromo
-            );
-          }
-        );
-      }
-    );
-
-  document
-    .querySelectorAll(
-      "[data-delete-promo]"
-    )
-    .forEach(
-      function (button) {
-        button.addEventListener(
-          "click",
-          function () {
-            deletePromotion(
-              button.dataset
-                .deletePromo
-            );
-          }
-        );
-      }
-    );
-}
-
-async function togglePromotion(
-  promoId
-) {
-  const promo =
-    state.promos.find(
-      function (item) {
-        return (
-          item.id === promoId
-        );
-      }
-    );
-
-  if (!promo) {
-    return;
-  }
-
-  const { error } =
-    await supabase.rpc(
-      "soporte_actualizar_promocion",
-      {
-        p_promocion_id:
-          promoId,
-
-        p_activo:
-          !promo.activo
-      }
-    );
-
   if (error) {
-    showToast(
-      error.message ||
-        "No se pudo cambiar el estado.",
-      "error"
-    );
-
+    showToast(error.message || "No se pudo cambiar el estado.", "error");
     return;
   }
 
   showToast(
-    promo.activo
-      ? "Promoción desactivada."
-      : "Promoción activada.",
+    promo.activo ? "Promoción desactivada." : "Promoción activada.",
     "success"
   );
 
-  await selectStation(
-    state.selectedStation.id
-  );
+  await selectStation(state.selectedStation.id);
 }
 
-async function deletePromotion(
-  promoId
-) {
+async function deletePromotion(promoId) {
   const promo =
-    state.promos.find(
-      function (item) {
-        return (
-          item.id === promoId
-        );
-      }
-    );
+    state.promos.find(function (item) {
+      return item.id === promoId;
+    });
 
-  if (!promo) {
-    return;
-  }
+  if (!promo) return;
 
   const message =
     promo.pantalla_id === null
       ? "Esta promoción aparece en todas las televisiones de la estación. ¿Querés eliminarla?"
       : "¿Querés eliminar definitivamente esta promoción?";
 
-  if (!confirm(message)) {
-    return;
-  }
+  if (!confirm(message)) return;
 
   const paths = [];
 
-  [
-    promo.path,
-    promo.path_horizontal,
-    promo.path_vertical
-  ].forEach(
+  [promo.path, promo.path_horizontal, promo.path_vertical].forEach(
     function (path) {
-      if (
-        path &&
-        !paths.includes(path)
-      ) {
+      if (path && !paths.includes(path)) {
         paths.push(path);
       }
     }
   );
 
   if (paths.length > 0) {
-    const {
-      error: storageError
-    } =
-      await supabase.storage
-        .from("promos")
-        .remove(paths);
+    const { error: storageError } = await supabase.storage
+      .from("promos")
+      .remove(paths);
 
     if (storageError) {
       showToast(
         "No se pudo eliminar el archivo de Storage. No se modificó la promoción.",
         "error"
       );
-
       return;
     }
   }
 
-  const { error } =
-    await supabase.rpc(
-      "soporte_eliminar_promocion",
-      {
-        p_promocion_id:
-          promoId
-      }
-    );
+  const { error } = await supabase.rpc(
+    "soporte_eliminar_promocion",
+    {
+      p_promocion_id: promoId
+    }
+  );
 
   if (error) {
     showToast(
-      error.message ||
-        "El archivo se eliminó, pero falló el borrado del registro.",
+      error.message || "El archivo se eliminó, pero falló el borrado del registro.",
       "error"
     );
-
     return;
   }
 
-  showToast(
-    "Promoción eliminada.",
-    "success"
-  );
-
-  await selectStation(
-    state.selectedStation.id
-  );
+  showToast("Promoción eliminada.", "success");
+  await selectStation(state.selectedStation.id);
 }
 
 /* =====================================================
    TABS
 ===================================================== */
 
-function activateTab(
-  tabName
-) {
-  document
-    .querySelectorAll(
-      ".support-tab"
-    )
-    .forEach(
-      function (button) {
-        button.classList.toggle(
-          "active",
-          button.dataset.tab ===
-            tabName
-        );
-      }
+function activateTab(tabName) {
+  document.querySelectorAll(".support-tab").forEach(function (button) {
+    button.classList.toggle(
+      "active",
+      button.dataset.tab === tabName
     );
+  });
 
-  document
-    .querySelectorAll(
-      ".support-tab-panel"
-    )
-    .forEach(
-      function (panel) {
-        panel.classList.add(
-          "hidden"
-        );
-      }
-    );
+  document.querySelectorAll(".support-tab-panel").forEach(function (panel) {
+    panel.classList.add("hidden");
+  });
 
   const selectedPanel =
-    document.getElementById(
-      `tab-${tabName}`
-    );
+    document.getElementById(`tab-${tabName}`);
 
   if (selectedPanel) {
-    selectedPanel.classList.remove(
-      "hidden"
-    );
+    selectedPanel.classList.remove("hidden");
   }
 }
 
@@ -2465,237 +1788,107 @@ function activateTab(
    AUXILIARES
 ===================================================== */
 
-function getPromoUrl(
-  promo
-) {
-  if (
-    promo.pantalla_id === null
-  ) {
-    return (
-      promo.url ||
-      promo.url_horizontal ||
-      promo.url_vertical ||
-      ""
-    );
+
+function getPromoUrl(promo) {
+  if (promo.pantalla_id === null) {
+    return promo.url || promo.url_horizontal || promo.url_vertical || "";
   }
 
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id ===
-          promo.pantalla_id
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === promo.pantalla_id;
+    });
 
-  if (
-    screen &&
-    screen.orientacion ===
-      "vertical"
-  ) {
-    return (
-      promo.url_vertical ||
-      promo.url ||
-      ""
-    );
+  if (screen && screen.orientacion === "vertical") {
+    return promo.url_vertical || promo.url || "";
   }
 
-  return (
-    promo.url_horizontal ||
-    promo.url ||
-    ""
-  );
+  return promo.url_horizontal || promo.url || "";
 }
 
-function getPromoType(
-  promo
-) {
-  if (
-    promo.pantalla_id === null
-  ) {
-    return (
-      promo.tipo ||
-      promo.tipo_horizontal ||
-      promo.tipo_vertical ||
-      ""
-    );
+function getPromoType(promo) {
+  if (promo.pantalla_id === null) {
+    return promo.tipo || promo.tipo_horizontal || promo.tipo_vertical || "";
   }
 
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id ===
-          promo.pantalla_id
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === promo.pantalla_id;
+    });
 
-  if (
-    screen &&
-    screen.orientacion ===
-      "vertical"
-  ) {
-    return (
-      promo.tipo_vertical ||
-      promo.tipo ||
-      ""
-    );
+  if (screen && screen.orientacion === "vertical") {
+    return promo.tipo_vertical || promo.tipo || "";
   }
 
-  return (
-    promo.tipo_horizontal ||
-    promo.tipo ||
-    ""
-  );
+  return promo.tipo_horizontal || promo.tipo || "";
 }
 
-function getPromoPath(
-  promo
-) {
-  if (
-    promo.pantalla_id === null
-  ) {
-    return (
-      promo.path ||
-      promo.path_horizontal ||
-      promo.path_vertical ||
-      ""
-    );
+function getPromoPath(promo) {
+  if (promo.pantalla_id === null) {
+    return promo.path || promo.path_horizontal || promo.path_vertical || "";
   }
 
   const screen =
-    state.screens.find(
-      function (item) {
-        return (
-          item.id ===
-          promo.pantalla_id
-        );
-      }
-    );
+    state.screens.find(function (item) {
+      return item.id === promo.pantalla_id;
+    });
 
-  if (
-    screen &&
-    screen.orientacion ===
-      "vertical"
-  ) {
-    return (
-      promo.path_vertical ||
-      promo.path ||
-      ""
-    );
+  if (screen && screen.orientacion === "vertical") {
+    return promo.path_vertical || promo.path || "";
   }
 
-  return (
-    promo.path_horizontal ||
-    promo.path ||
-    ""
-  );
+  return promo.path_horizontal || promo.path || "";
 }
 
-function getInitials(
-  name
-) {
+function getInitials(name) {
   return String(name || "")
     .split(" ")
     .filter(Boolean)
     .slice(0, 2)
-    .map(
-      function (word) {
-        return word
-          .charAt(0)
-          .toUpperCase();
-      }
-    )
+    .map(function (word) {
+      return word.charAt(0).toUpperCase();
+    })
     .join("");
 }
 
-function setLoginStatus(
-  message,
-  type
-) {
-  supportLoginStatus.textContent =
-    message || "";
-
-  supportLoginStatus.classList.remove(
-    "error",
-    "success"
-  );
+function setLoginStatus(message, type) {
+  supportLoginStatus.textContent = message || "";
+  supportLoginStatus.classList.remove("error", "success");
 
   if (type) {
-    supportLoginStatus.classList.add(
-      type
-    );
+    supportLoginStatus.classList.add(type);
   }
 }
 
-function showToast(
-  message,
-  type
-) {
+function showToast(message, type) {
   clearTimeout(toastTimer);
 
-  supportToast.textContent =
-    message;
-
-  supportToast.className =
-    "support-toast";
+  supportToast.textContent = message;
+  supportToast.className = "support-toast";
 
   if (type) {
-    supportToast.classList.add(
-      type
-    );
+    supportToast.classList.add(type);
   }
 
-  requestAnimationFrame(
-    function () {
-      supportToast.classList.add(
-        "show"
-      );
-    }
-  );
+  requestAnimationFrame(function () {
+    supportToast.classList.add("show");
+  });
 
-  toastTimer =
-    setTimeout(
-      function () {
-        supportToast.classList.remove(
-          "show"
-        );
-      },
-      3500
-    );
+  toastTimer = setTimeout(function () {
+    supportToast.classList.remove("show");
+  }, 3500);
 }
 
-function escapeHtml(
-  value
-) {
+function escapeHtml(value) {
   return String(value ?? "")
-    .replace(
-      /&/g,
-      "&amp;"
-    )
-    .replace(
-      /</g,
-      "&lt;"
-    )
-    .replace(
-      />/g,
-      "&gt;"
-    )
-    .replace(
-      /"/g,
-      "&quot;"
-    )
-    .replace(
-      /'/g,
-      "&#039;"
-    );
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#039;");
 }
 
-function escapeAttribute(
-  value
-) {
+function escapeAttribute(value) {
   return escapeHtml(value);
 }
 
