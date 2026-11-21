@@ -465,6 +465,65 @@
   margin: 0;
 }
 
+.schedule-all-day {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 16px;
+  padding: 14px 16px;
+  cursor: pointer;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  border-radius: 14px;
+}
+
+.schedule-all-day:hover {
+  border-color: rgba(255, 176, 0, 0.45);
+  background: rgba(255, 176, 0, 0.05);
+}
+
+.schedule-all-day input {
+  width: 19px;
+  height: 19px;
+  flex: 0 0 auto;
+  margin: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.schedule-all-day span {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.schedule-all-day strong {
+  color: #fff;
+  font-size: 14px;
+}
+
+.schedule-all-day small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.schedule-separator {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 0 14px;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.schedule-separator::before,
+.schedule-separator::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
 .schedule-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -481,6 +540,12 @@
 
 .schedule-field input[type="time"] {
   color-scheme: dark;
+}
+
+.schedule-field input[type="time"]:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .upload-dropzone {

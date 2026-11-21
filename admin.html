@@ -7,7 +7,7 @@
   <title>Panel de promociones</title>
 
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/panel-redesign.css?v=9">
+  <link rel="stylesheet" href="/panel-redesign.css?v=10">
   <link rel="stylesheet" href="/mobile-pro.css?v=1">
 </head>
 
@@ -244,8 +244,24 @@
           <div class="schedule-panel-heading">
             <div>
               <span class="destination-title">Franja horaria</span>
-              <p class="help">Obligatoria para toda promoción nueva. Se repite todos los días.</p>
+              <p class="help">Elegí una franja horaria o mostrala durante todo el día.</p>
             </div>
+          </div>
+
+          <label class="schedule-all-day">
+            <input
+              type="checkbox"
+              id="todoElDiaPromo"
+            >
+
+            <span>
+              <strong>Todo el día</strong>
+              <small>La promoción se mostrará durante todo el día.</small>
+            </span>
+          </label>
+
+          <div class="schedule-separator">
+            <span>o elegí una franja horaria</span>
           </div>
 
           <div class="schedule-grid">
@@ -327,7 +343,7 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="/admin.js?v=14"></script>
+  <script type="module" src="/admin.js?v=15"></script>
   <script type="module" src="/admin-ui-v4.js?v=5"></script>
   <script src="/mobile-pro.js?v=1"></script>
 </body>

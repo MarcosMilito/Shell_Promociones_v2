@@ -60,6 +60,9 @@ const horaDesdePromo =
 const horaHastaPromo =
   document.getElementById("horaHastaPromo");
 
+const todoElDiaPromo =
+  document.getElementById("todoElDiaPromo");
+
 const previewPromo =
   document.getElementById("previewPromo");
 
@@ -194,6 +197,15 @@ if (aplicarATodas) {
     actualizarAlcancePromo
   );
 }
+
+if (todoElDiaPromo) {
+  todoElDiaPromo.addEventListener(
+    "change",
+    actualizarModoHorarioPromo
+  );
+}
+
+actualizarModoHorarioPromo();
 
 /* =====================================================
    AUTENTICACIÓN
@@ -972,6 +984,31 @@ function actualizarAlcancePromo() {
   }
 }
 
+function actualizarModoHorarioPromo() {
+  const todoElDia = Boolean(
+    todoElDiaPromo &&
+    todoElDiaPromo.checked
+  );
+
+  if (horaDesdePromo) {
+    horaDesdePromo.disabled = todoElDia;
+    horaDesdePromo.required = !todoElDia;
+
+    if (todoElDia) {
+      horaDesdePromo.value = "";
+    }
+  }
+
+  if (horaHastaPromo) {
+    horaHastaPromo.disabled = todoElDia;
+    horaHastaPromo.required = !todoElDia;
+
+    if (todoElDia) {
+      horaHastaPromo.value = "";
+    }
+  }
+}
+
 /* =====================================================
    SUBIR ARCHIVOS
 ===================================================== */
@@ -1128,25 +1165,44 @@ async function subirPromo() {
     return;
   }
 
-  const horaDesde = horaDesdePromo
-    ? horaDesdePromo.value
-    : "";
+  const esTodoElDia = Boolean(
+    todoElDiaPromo &&
+    todoElDiaPromo.checked
+  );
 
-  const horaHasta = horaHastaPromo
-    ? horaHastaPromo.value
-    : "";
+  const horaDesde = esTodoElDia
+    ? null
+    : (
+        horaDesdePromo
+          ? horaDesdePromo.value
+          : ""
+      );
 
-  if (!horaDesde || !horaHasta) {
+  const horaHasta = esTodoElDia
+    ? null
+    : (
+        horaHastaPromo
+          ? horaHastaPromo.value
+          : ""
+      );
+
+  if (
+    !esTodoElDia &&
+    (!horaDesde || !horaHasta)
+  ) {
     setStatus(
       uploadStatus,
-      "Elegí obligatoriamente la hora de inicio y la hora de finalización.",
+      "Elegí una hora de inicio y finalización, o seleccioná Todo el día.",
       "error"
     );
 
     return;
   }
 
-  if (horaDesde === horaHasta) {
+  if (
+    !esTodoElDia &&
+    horaDesde === horaHasta
+  ) {
     setStatus(
       uploadStatus,
       "La hora de inicio y la hora de finalización no pueden ser iguales.",
@@ -1172,6 +1228,10 @@ async function subirPromo() {
     btnLimpiar.disabled = true;
     archivoPromo.disabled = true;
 
+    if (todoElDiaPromo) {
+      todoElDiaPromo.disabled = true;
+    }
+
     if (horaDesdePromo) {
       horaDesdePromo.disabled = true;
     }
@@ -1194,13 +1254,11 @@ async function subirPromo() {
     btnLimpiar.disabled = false;
     archivoPromo.disabled = false;
 
-    if (horaDesdePromo) {
-      horaDesdePromo.disabled = false;
+    if (todoElDiaPromo) {
+      todoElDiaPromo.disabled = false;
     }
 
-    if (horaHastaPromo) {
-      horaHastaPromo.disabled = false;
-    }
+    actualizarModoHorarioPromo();
 
     if (aplicarATodas) {
       aplicarATodas.disabled = false;
@@ -2228,6 +2286,12 @@ function limpiarSeleccion() {
   if (horaHastaPromo) {
     horaHastaPromo.value = "";
   }
+
+  if (todoElDiaPromo) {
+    todoElDiaPromo.checked = false;
+  }
+
+  actualizarModoHorarioPromo();
 
   if (previewPromo) {
     previewPromo.innerHTML =
