@@ -54,6 +54,12 @@ const alcancePromo =
 const archivoPromo =
   document.getElementById("archivoPromo");
 
+const horaDesdePromo =
+  document.getElementById("horaDesdePromo");
+
+const horaHastaPromo =
+  document.getElementById("horaHastaPromo");
+
 const previewPromo =
   document.getElementById("previewPromo");
 
@@ -1122,6 +1128,34 @@ async function subirPromo() {
     return;
   }
 
+  const horaDesde = horaDesdePromo
+    ? horaDesdePromo.value
+    : "";
+
+  const horaHasta = horaHastaPromo
+    ? horaHastaPromo.value
+    : "";
+
+  if (!horaDesde || !horaHasta) {
+    setStatus(
+      uploadStatus,
+      "Elegí obligatoriamente la hora de inicio y la hora de finalización.",
+      "error"
+    );
+
+    return;
+  }
+
+  if (horaDesde === horaHasta) {
+    setStatus(
+      uploadStatus,
+      "La hora de inicio y la hora de finalización no pueden ser iguales.",
+      "error"
+    );
+
+    return;
+  }
+
   let archivoSubido = null;
   let archivoParaSubir =
     archivoOriginal;
@@ -1138,6 +1172,14 @@ async function subirPromo() {
     btnLimpiar.disabled = true;
     archivoPromo.disabled = true;
 
+    if (horaDesdePromo) {
+      horaDesdePromo.disabled = true;
+    }
+
+    if (horaHastaPromo) {
+      horaHastaPromo.disabled = true;
+    }
+
     if (aplicarATodas) {
       aplicarATodas.disabled = true;
     }
@@ -1151,6 +1193,14 @@ async function subirPromo() {
     btnSubir.disabled = false;
     btnLimpiar.disabled = false;
     archivoPromo.disabled = false;
+
+    if (horaDesdePromo) {
+      horaDesdePromo.disabled = false;
+    }
+
+    if (horaHastaPromo) {
+      horaHastaPromo.disabled = false;
+    }
 
     if (aplicarATodas) {
       aplicarATodas.disabled = false;
@@ -1317,6 +1367,9 @@ async function subirPromo() {
 
       activo: true,
       orden: (count || 0) + 1,
+
+      hora_desde: horaDesde,
+      hora_hasta: horaHasta,
 
       url_horizontal: null,
       path_horizontal: null,
@@ -1553,6 +1606,13 @@ async function cargarPromos() {
             Tipo:
             ${escaparHTML(
               archivo.tipo || "archivo"
+            )}
+          </p>
+
+          <p>
+            Horario:
+            ${escaparHTML(
+              formatearFranjaHoraria(promo)
             )}
           </p>
 
@@ -1891,6 +1951,14 @@ function limpiarSeleccion() {
     archivoPromo.value = "";
   }
 
+  if (horaDesdePromo) {
+    horaDesdePromo.value = "";
+  }
+
+  if (horaHastaPromo) {
+    horaHastaPromo.value = "";
+  }
+
   if (previewPromo) {
     previewPromo.innerHTML =
       "Sin archivo seleccionado";
@@ -1899,6 +1967,30 @@ function limpiarSeleccion() {
       "empty-preview"
     );
   }
+}
+
+function formatearHoraCorta(valor) {
+  if (!valor) {
+    return "";
+  }
+
+  return String(valor).slice(0, 5);
+}
+
+function formatearFranjaHoraria(promo) {
+  if (
+    !promo ||
+    !promo.hora_desde ||
+    !promo.hora_hasta
+  ) {
+    return "Todo el día (contenido anterior)";
+  }
+
+  return (
+    formatearHoraCorta(promo.hora_desde) +
+    " a " +
+    formatearHoraCorta(promo.hora_hasta)
+  );
 }
 
 /* =====================================================

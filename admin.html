@@ -7,7 +7,7 @@
   <title>Panel de promociones</title>
 
   <link rel="stylesheet" href="/styles.css">
-  <link rel="stylesheet" href="/panel-redesign.css?v=7">
+  <link rel="stylesheet" href="/panel-redesign.css?v=8">
   <link rel="stylesheet" href="/mobile-pro.css?v=1">
 </head>
 
@@ -240,6 +240,39 @@
           </p>
         </div>
 
+        <div class="schedule-panel">
+          <div class="schedule-panel-heading">
+            <div>
+              <span class="destination-title">Franja horaria</span>
+              <p class="help">Obligatoria para toda promoción nueva. Se repite todos los días.</p>
+            </div>
+          </div>
+
+          <div class="schedule-grid">
+            <div class="schedule-field">
+              <label for="horaDesdePromo">Desde</label>
+              <input
+                type="time"
+                id="horaDesdePromo"
+                required
+              >
+            </div>
+
+            <div class="schedule-field">
+              <label for="horaHastaPromo">Hasta</label>
+              <input
+                type="time"
+                id="horaHastaPromo"
+                required
+              >
+            </div>
+          </div>
+
+          <small class="field-help">
+            También podés usar un rango que cruce la medianoche, por ejemplo 22:00 a 06:00.
+          </small>
+        </div>
+
         <div class="upload-dropzone">
           <label for="archivoPromo" class="upload-dropzone-label">
             <span class="upload-dropzone-icon">↑</span>
@@ -294,7 +327,7 @@
 
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script type="module" src="/admin.js?v=12"></script>
+  <script type="module" src="/admin.js?v=13"></script>
   <script type="module" src="/admin-ui-v4.js?v=5"></script>
   <script src="/mobile-pro.js?v=1"></script>
 </body>

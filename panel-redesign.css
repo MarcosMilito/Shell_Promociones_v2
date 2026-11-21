@@ -200,6 +200,7 @@
 
 .guided-card input[type="text"],
 .guided-card input[type="number"],
+.guided-card input[type="time"],
 .guided-card select,
 .screens-card.guided-card input,
 .screens-card.guided-card select {
@@ -444,6 +445,44 @@
   color: var(--text-muted);
 }
 
+.schedule-panel {
+  margin-bottom: 18px;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.035);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 16px;
+}
+
+.schedule-panel-heading {
+  margin-bottom: 14px;
+}
+
+.schedule-panel-heading .destination-title {
+  margin-bottom: 4px;
+}
+
+.schedule-panel-heading .help {
+  margin: 0;
+}
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.schedule-field label {
+  display: block;
+  margin-bottom: 7px;
+  color: #fff;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.schedule-field input[type="time"] {
+  color-scheme: dark;
+}
+
 .upload-dropzone {
   position: relative;
   margin-bottom: 18px;
@@ -671,7 +710,8 @@
 
   .tv-card-grid,
   .upload-preview-layout,
-  .guided-summary {
+  .guided-summary,
+  .schedule-grid {
     grid-template-columns: 1fr;
   }
 

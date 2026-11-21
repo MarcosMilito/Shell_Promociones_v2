@@ -24,6 +24,7 @@ var temporizadorInicioVideo = null;
 var cambioEnCurso = false;
 
 var NOMBRE_CACHE_PROMOS = "promos-tv-local-v2";
+var ZONA_HORARIA_PROMOS = "America/Argentina/Buenos_Aires";
 var urlsLocales = {};
 var resolucionesEnCurso = {};
 var cacheLocalHabilitada = null;
@@ -181,6 +182,32 @@ function obtenerURLsActivas(lista) {
   }
 
   return urls;
+}
+
+function precargarPromocionesParaOffline(lista) {
+  if (!navegadorAdmiteCacheLocal()) {
+    return;
+  }
+
+  var urls = obtenerURLsActivas(lista);
+
+  abrirCacheLocal().then(function (cache) {
+    if (!cache) return;
+
+    for (var i = 0; i < urls.length; i++) {
+      (function (url) {
+        cache.match(url).then(function (guardada) {
+          if (guardada) return;
+
+          descargarArchivoParaCache(cache, url).catch(function () {
+            /* La reproducción normal reintentará si hace falta. */
+          });
+        }).catch(function () {
+          /* Precarga opcional. */
+        });
+      })(urls[i]);
+    }
+  });
 }
 
 function limpiarCacheLocal(urlsActivas) {
@@ -447,7 +474,7 @@ function cargarPromociones() {
 
   var endpoint =
     "promociones" +
-    "?select=id,orden,activo,url,path,tipo," +
+    "?select=id,orden,activo,url,path,tipo,hora_desde,hora_hasta," +
     "url_horizontal,path_horizontal,tipo_horizontal," +
     "url_vertical,path_vertical,tipo_vertical" +
     "&pantalla_id=eq." +
@@ -463,15 +490,30 @@ function cargarPromociones() {
       return;
     }
 
+    var promocionesConArchivo = [];
     var nuevasPromociones = [];
 
     for (var i = 0; i < data.length; i++) {
       var archivo = obtenerArchivo(data[i]);
 
       if (archivo.url && archivo.tipo) {
-        nuevasPromociones.push(data[i]);
+        promocionesConArchivo.push(data[i]);
+
+        if (promocionDisponibleAhora(data[i])) {
+          nuevasPromociones.push(data[i]);
+        }
       }
     }
+
+    /*
+      Guardamos también el contenido programado para otras franjas.
+      Así, si se corta Internet, la TV puede cambiar de franja
+      utilizando archivos que ya quedaron descargados.
+    */
+    precargarPromocionesParaOffline(promocionesConArchivo);
+    limpiarCacheLocal(
+      obtenerURLsActivas(promocionesConArchivo)
+    );
 
     var nuevaFirma = obtenerFirma(nuevasPromociones);
 
@@ -486,17 +528,100 @@ function cargarPromociones() {
     promociones = nuevasPromociones;
     indice = 0;
 
-    limpiarCacheLocal(obtenerURLsActivas(promociones));
 
     if (promociones.length === 0) {
       mostrarError(
-        "Esta televisión no tiene promociones activas."
+        "Esta televisión no tiene promociones activas en este horario."
       );
       return;
     }
 
     reiniciarCarruselSinPantallaNegra();
   });
+}
+
+function horaAMinutos(valor) {
+  if (!valor) return null;
+
+  var partes = String(valor).split(":");
+  if (partes.length < 2) return null;
+
+  var horas = parseInt(partes[0], 10);
+  var minutos = parseInt(partes[1], 10);
+
+  if (
+    isNaN(horas) ||
+    isNaN(minutos) ||
+    horas < 0 ||
+    horas > 23 ||
+    minutos < 0 ||
+    minutos > 59
+  ) {
+    return null;
+  }
+
+  return horas * 60 + minutos;
+}
+
+function obtenerMinutosActuales() {
+  try {
+    if (window.Intl && Intl.DateTimeFormat) {
+      var horaArgentina = new Intl.DateTimeFormat(
+        "en-GB",
+        {
+          timeZone: ZONA_HORARIA_PROMOS,
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        }
+      ).format(new Date());
+
+      var minutosArgentina = horaAMinutos(horaArgentina);
+
+      if (minutosArgentina !== null) {
+        return minutosArgentina;
+      }
+    }
+  } catch (error) {
+    /* En navegadores antiguos usamos la hora local del dispositivo. */
+  }
+
+  var ahora = new Date();
+  return ahora.getHours() * 60 + ahora.getMinutes();
+}
+
+function promocionDisponibleAhora(promo) {
+  /*
+    Compatibilidad con contenido existente:
+    si no tiene las dos horas configuradas, se considera todo el día.
+  */
+  if (
+    !promo ||
+    !promo.hora_desde ||
+    !promo.hora_hasta
+  ) {
+    return true;
+  }
+
+  var desde = horaAMinutos(promo.hora_desde);
+  var hasta = horaAMinutos(promo.hora_hasta);
+
+  if (desde === null || hasta === null) {
+    return true;
+  }
+
+  if (desde === hasta) {
+    return true;
+  }
+
+  var actual = obtenerMinutosActuales();
+
+  if (desde < hasta) {
+    return actual >= desde && actual < hasta;
+  }
+
+  /* Ejemplo: 22:00 a 06:00. */
+  return actual >= desde || actual < hasta;
 }
 
 function obtenerFirma(lista) {
@@ -506,7 +631,11 @@ function obtenerFirma(lista) {
     var archivo = obtenerArchivo(lista[i]);
 
     partes.push(
-      lista[i].id + "-" + archivo.tipo + "-" + archivo.url
+      lista[i].id +
+      "-" + archivo.tipo +
+      "-" + archivo.url +
+      "-" + (lista[i].hora_desde || "todo") +
+      "-" + (lista[i].hora_hasta || "dia")
     );
   }
 
