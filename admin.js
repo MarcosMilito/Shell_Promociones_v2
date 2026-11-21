@@ -2253,7 +2253,7 @@ function formatearFranjaHoraria(promo) {
     !promo.hora_desde ||
     !promo.hora_hasta
   ) {
-    return "Todo el día (contenido anterior)";
+    return "Todo el día";
   }
 
   return (
