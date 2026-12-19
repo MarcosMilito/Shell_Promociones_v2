@@ -473,14 +473,20 @@ function cargarPromociones() {
   if (!pantalla) return;
 
   var endpoint =
-    "promociones" +
-    "?select=id,orden,activo,url,path,tipo,hora_desde,hora_hasta," +
-    "url_horizontal,path_horizontal,tipo_horizontal," +
-    "url_vertical,path_vertical,tipo_vertical" +
-    "&pantalla_id=eq." +
-    encodeURIComponent(pantalla.id) +
-    "&activo=eq.true" +
-    "&order=orden.asc,created_at.asc";
+  "promociones" +
+  "?select=id,orden,activo,url,path,tipo,hora_desde,hora_hasta," +
+  "url_horizontal,path_horizontal,tipo_horizontal," +
+  "url_vertical,path_vertical,tipo_vertical" +
+  "&estacion_id=eq." +
+  encodeURIComponent(pantalla.estacion_id) +
+  "&or=" +
+  encodeURIComponent(
+    "(pantalla_id.eq." +
+    pantalla.id +
+    ",pantalla_id.is.null)"
+  ) +
+  "&activo=eq.true" +
+  "&order=orden.asc,created_at.asc";
 
   requestSupabase(endpoint, function (error, data) {
     if (error || !data) {
