@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="es">
 
@@ -30,8 +29,11 @@
   <!-- Evita que el ONN / Google TV entre en suspensión -->
   <script src="/mantener-activo-tv.js?v=1"></script>
 
-  <!-- Reproductor principal de imágenes y videos -->
+  <!-- Reproductor principal de imágenes y videos (se conserva) -->
   <script src="/pantalla-tv.js?v=8"></script>
+
+  <!-- Protección ONN: evita que un video bloquee el carrusel -->
+  <script src="/pantalla-tv-stability.js?v=1"></script>
 
   <!-- Mantiene la última programación si se corta Internet -->
   <script src="/offline-tv.js?v=1"></script>
