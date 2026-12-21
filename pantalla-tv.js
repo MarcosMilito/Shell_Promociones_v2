@@ -1,3 +1,4 @@
+
 var SUPABASE_URL = "https://vymxicqitddocazvmpbr.supabase.co";
 var SUPABASE_KEY = "sb_publishable_a67bHY2v6IowOXGlQ6jmGQ_HV2h7dMA";
 
@@ -25,6 +26,12 @@ var cambioEnCurso = false;
 
 var NOMBRE_CACHE_PROMOS = "promos-tv-local-v2";
 var ZONA_HORARIA_PROMOS = "America/Argentina/Buenos_Aires";
+
+/* Argentina utiliza UTC-3. Respaldo cuando Intl falla. */
+var DESFASE_ARGENTINA_MINUTOS = -180;
+var fechaServidorUTC = null;
+var marcaRelojServidor = null;
+
 var urlsLocales = {};
 var resolucionesEnCurso = {};
 var cacheLocalHabilitada = null;
@@ -200,7 +207,7 @@ function precargarPromocionesParaOffline(lista) {
           if (guardada) return;
 
           descargarArchivoParaCache(cache, url).catch(function () {
-            /* La reproducción normal reintentará si hace falta. */
+            /* La reproducción normal reintentará. */
           });
         }).catch(function () {
           /* Precarga opcional. */
@@ -461,12 +468,100 @@ function cargarPantallaLegacy() {
   });
 }
 
+/*
+  Sincronización horaria con el servidor web.
+
+  Se consulta la fecha mediante HEAD para evitar
+  el Service Worker, que solamente intercepta GET.
+
+  Si el dispositivo pierde conexión, se usa
+  el último valor sincronizado mientras el
+  navegador siga abierto.
+*/
+
+function obtenerMarcaMonotonica() {
+  if (
+    window.performance &&
+    typeof window.performance.now === "function"
+  ) {
+    return window.performance.now();
+  }
+
+  return null;
+}
+
+function obtenerFechaActualConfiable() {
+  var marcaActual = obtenerMarcaMonotonica();
+
+  if (
+    fechaServidorUTC !== null &&
+    marcaRelojServidor !== null &&
+    marcaActual !== null &&
+    marcaActual >= marcaRelojServidor
+  ) {
+    return new Date(
+      fechaServidorUTC + (marcaActual - marcaRelojServidor)
+    );
+  }
+
+  /* Respaldo antes de sincronizar: reloj del dispositivo. */
+  return new Date();
+}
+
+function sincronizarRelojArgentina() {
+  var xhr = new XMLHttpRequest();
+  var nonce = Math.random().toString(36).slice(2);
+
+  xhr.open("HEAD", "/pantalla.html?reloj=" + nonce, true);
+  xhr.timeout = 6000;
+
+  xhr.onreadystatechange = function () {
+    if (xhr.readyState !== 4) return;
+    if (xhr.status < 200 || xhr.status >= 300) return;
+
+    var encabezadoFecha = xhr.getResponseHeader("Date");
+    if (!encabezadoFecha) return;
+
+    var timestamp = Date.parse(encabezadoFecha);
+    var marcaActual = obtenerMarcaMonotonica();
+
+    if (isNaN(timestamp) || marcaActual === null) return;
+
+    fechaServidorUTC = timestamp;
+    marcaRelojServidor = marcaActual;
+
+    registrar("Hora del servidor sincronizada.", encabezadoFecha);
+
+    cargarPromociones();
+  };
+
+  xhr.onerror = function () {
+    registrar("Sin conexión para sincronizar la hora.");
+  };
+
+  xhr.ontimeout = function () {
+    registrar("La sincronización horaria agotó el tiempo de espera.");
+  };
+
+  try {
+    xhr.send();
+  } catch (error) {
+    registrar("No se pudo consultar la hora del servidor.", error);
+  }
+}
+
 function iniciarPantalla() {
   instalarEstilosReproductor();
   solicitarPersistenciaCache();
+  sincronizarRelojArgentina();
   cargarPromociones();
 
   setInterval(cargarPromociones, 30000);
+  setInterval(sincronizarRelojArgentina, 300000);
+
+  if (window.addEventListener) {
+    window.addEventListener("online", sincronizarRelojArgentina);
+  }
 }
 
 function cargarPromociones() {
@@ -477,8 +572,14 @@ function cargarPromociones() {
     "?select=id,orden,activo,url,path,tipo,hora_desde,hora_hasta," +
     "url_horizontal,path_horizontal,tipo_horizontal," +
     "url_vertical,path_vertical,tipo_vertical" +
-    "&pantalla_id=eq." +
-    encodeURIComponent(pantalla.id) +
+    "&estacion_id=eq." +
+    encodeURIComponent(pantalla.estacion_id) +
+    "&or=" +
+    encodeURIComponent(
+      "(pantalla_id.eq." +
+      pantalla.id +
+      ",pantalla_id.is.null)"
+    ) +
     "&activo=eq.true" +
     "&order=orden.asc,created_at.asc";
 
@@ -506,9 +607,8 @@ function cargarPromociones() {
     }
 
     /*
-      Guardamos también el contenido programado para otras franjas.
-      Así, si se corta Internet, la TV puede cambiar de franja
-      utilizando archivos que ya quedaron descargados.
+      Precargamos también contenido programado para
+      otras franjas horarias por si se corta Internet.
     */
     precargarPromocionesParaOffline(promocionesConArchivo);
     limpiarCacheLocal(
@@ -527,7 +627,6 @@ function cargarPromociones() {
     firmaActual = nuevaFirma;
     promociones = nuevasPromociones;
     indice = 0;
-
 
     if (promociones.length === 0) {
       mostrarError(
@@ -564,6 +663,8 @@ function horaAMinutos(valor) {
 }
 
 function obtenerMinutosActuales() {
+  var ahora = obtenerFechaActualConfiable();
+
   try {
     if (window.Intl && Intl.DateTimeFormat) {
       var horaArgentina = new Intl.DateTimeFormat(
@@ -574,7 +675,7 @@ function obtenerMinutosActuales() {
           minute: "2-digit",
           hour12: false
         }
-      ).format(new Date());
+      ).format(ahora);
 
       var minutosArgentina = horaAMinutos(horaArgentina);
 
@@ -583,17 +684,25 @@ function obtenerMinutosActuales() {
       }
     }
   } catch (error) {
-    /* En navegadores antiguos usamos la hora local del dispositivo. */
+    /* Algunos navegadores ONN no admiten esta zona horaria. */
   }
 
-  var ahora = new Date();
-  return ahora.getHours() * 60 + ahora.getMinutes();
+  /*
+    Respaldo compatible con navegadores antiguos:
+    UTC−3, nunca la zona local del ONN.
+  */
+  var minutosUTC =
+    ahora.getUTCHours() * 60 + ahora.getUTCMinutes();
+
+  return (
+    minutosUTC + 1440 + DESFASE_ARGENTINA_MINUTOS
+  ) % 1440;
 }
 
 function promocionDisponibleAhora(promo) {
   /*
-    Compatibilidad con contenido existente:
-    si no tiene las dos horas configuradas, se considera todo el día.
+    Una promoción sin horarios configurados
+    se considera disponible todo el día.
   */
   if (
     !promo ||
@@ -620,7 +729,7 @@ function promocionDisponibleAhora(promo) {
     return actual >= desde && actual < hasta;
   }
 
-  /* Ejemplo: 22:00 a 06:00. */
+  /* Ejemplo: desde las 22:00 hasta las 06:00. */
   return actual >= desde || actual < hasta;
 }
 

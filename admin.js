@@ -2,7 +2,6 @@ import { supabase } from "./supabase-config.js";
 
 import {
   prepararArchivoParaSubida,
-  necesitaCompresion,
   formatearBytes
 } from "./video-compressor.js?v=3";
 
@@ -1275,11 +1274,7 @@ async function subirPromo() {
   try {
     bloquearControles();
 
-    if (
-      necesitaCompresion(
-        archivoOriginal
-      )
-    ) {
+    if (archivoOriginal.type === "video/mp4") {
       window.addEventListener(
         "beforeunload",
         bloquearSalida
@@ -1290,7 +1285,7 @@ async function subirPromo() {
 
       setStatus(
         uploadStatus,
-        "El video es grande. Lo estamos optimizando antes de subirlo. No cierres esta pestaña.",
+        "Revisando la resolución del video. Si es demasiado alta, se convertirá automáticamente para el ONN. No cierres esta pestaña.",
         ""
       );
 
@@ -1346,15 +1341,23 @@ async function subirPromo() {
           }
         );
 
-      setStatus(
-        uploadStatus,
-        `Video optimizado: ${formatearBytes(
-          archivoOriginal.size
-        )} → ${formatearBytes(
-          archivoParaSubir.size
-        )}. Subiendo promoción...`,
-        ""
-      );
+      if (archivoParaSubir !== archivoOriginal) {
+  setStatus(
+    uploadStatus,
+    `Video compatible con ONN: ${formatearBytes(
+      archivoOriginal.size
+    )} → ${formatearBytes(
+      archivoParaSubir.size
+    )}. Subiendo promoción...`,
+    ""
+  );
+} else {
+  setStatus(
+    uploadStatus,
+    "Video revisado. Subiendo promoción sin conversión...",
+    ""
+  );
+}
     } else {
       setStatus(
         uploadStatus,
