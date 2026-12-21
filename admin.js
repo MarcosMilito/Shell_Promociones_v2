@@ -4,7 +4,7 @@ import {
   prepararArchivoParaSubida,
   necesitaCompresion,
   formatearBytes
-} from "./video-compressor.js?v=1";
+} from "./video-compressor.js?v=3";
 
 /* =====================================================
    ELEMENTOS DEL HTML

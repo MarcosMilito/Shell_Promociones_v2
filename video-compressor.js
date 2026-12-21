@@ -1,13 +1,22 @@
 import { FFmpeg } from "./vendor/ffmpeg/wrapper/index.js";
 
 /*
-  Compresión automática de videos para Supabase Free.
+  SHELL PROMOCIONES V2
 
-  - Los archivos MP4 de hasta 44 MiB se suben sin modificar.
-  - Los archivos mayores se convierten localmente en el navegador.
-  - El resultado final se genera como MP4 H.264 + AAC.
-  - El objetivo es quedar alrededor de 44 MiB, dejando margen
-    por debajo del límite de 50 MB de Supabase Free.
+  Conversión automática de videos para ONN.
+
+  FUNCIONALIDADES:
+
+  - Analiza todos los videos MP4.
+  - Detecta videos de alta resolución.
+  - Convierte videos 4K aunque pesen menos de 44 MB.
+  - Comprime videos superiores a 44 MiB.
+  - Genera archivos MP4 compatibles con ONN.
+  - Resolución máxima de salida: 1280 × 720.
+  - Velocidad de reproducción: 30 FPS.
+  - Códec: H.264 Baseline Level 3.1.
+  - Audio: AAC.
+  - Mantiene el límite de almacenamiento de Supabase.
 */
 
 const MIB = 1024 * 1024;
@@ -18,7 +27,7 @@ export const OBJETIVO_SALIDA_BYTES = 44 * MIB;
 export const LIMITE_ENTRADA_WASM_BYTES = 2 * 1024 * MIB;
 
 const AUDIO_KBPS = 96;
-const MAX_LADO_PIXELES = 1920;
+const MAX_LADO_PIXELES = 1280;
 
 const CORE_URL = new URL(
   "./vendor/ffmpeg/core/ffmpeg-core.js",
@@ -34,14 +43,14 @@ let ffmpeg = null;
 let promesaCarga = null;
 let callbackEstadoActual = null;
 
-function notificar(
-  etapa,
-  mensaje,
-  porcentaje = null
-) {
-  if (
-    typeof callbackEstadoActual !== "function"
-  ) {
+
+// =====================================================
+// NOTIFICACIONES
+// =====================================================
+
+function notificar(etapa, mensaje, porcentaje = null) {
+
+  if (typeof callbackEstadoActual !== "function") {
     return;
   }
 
@@ -52,7 +61,9 @@ function notificar(
   });
 }
 
+
 function limitarPorcentaje(valor) {
+
   if (!Number.isFinite(valor)) {
     return 0;
   }
@@ -63,43 +74,39 @@ function limitarPorcentaje(valor) {
   );
 }
 
+
+// =====================================================
+// MOTOR FFMPEG
+// =====================================================
+
 async function obtenerMotorFFmpeg() {
+
   if (!ffmpeg) {
+
     ffmpeg = new FFmpeg();
 
-    /*
-      El evento progress es experimental, por eso
-      también mostramos mensajes por etapa.
-    */
+    ffmpeg.on("progress", function ({ progress }) {
 
-    ffmpeg.on(
-      "progress",
-      function ({ progress }) {
-        const porcentaje =
-          12 + limitarPorcentaje(progress * 76);
+      const porcentaje =
+        12 + limitarPorcentaje(progress * 76);
 
-        notificar(
-          "comprimiendo",
-          `Comprimiendo video… ${porcentaje}%`,
-          porcentaje
-        );
-      }
-    );
+      notificar(
+        "comprimiendo",
+        `Comprimiendo video… ${porcentaje}%`,
+        porcentaje
+      );
 
-    ffmpeg.on(
-      "log",
-      function ({ message }) {
-        /*
-          Se conserva en consola para diagnóstico,
-          sin mostrárselo al usuario.
-        */
+    });
 
-        console.debug(
-          "[Compresor de video]",
-          message
-        );
-      }
-    );
+    ffmpeg.on("log", function ({ message }) {
+
+      console.debug(
+        "[Compresor de video]",
+        message
+      );
+
+    });
+
   }
 
   if (ffmpeg.loaded) {
@@ -107,60 +114,70 @@ async function obtenerMotorFFmpeg() {
   }
 
   if (!promesaCarga) {
+
     notificar(
       "cargando-motor",
       "Preparando el compresor de video…",
       3
     );
 
-    promesaCarga = ffmpeg
-      .load({
-        coreURL: CORE_URL,
-        wasmURL: WASM_URL
-      })
-      .then(function () {
-        notificar(
-          "motor-listo",
-          "Compresor listo. Analizando video…",
-          8
-        );
+    promesaCarga = ffmpeg.load({
 
-        return ffmpeg;
-      })
-      .catch(function (error) {
-        promesaCarga = null;
+      coreURL: CORE_URL,
+      wasmURL: WASM_URL
 
-        throw new Error(
-          "No se pudo iniciar el compresor de video. " +
-          "Revisá que la carpeta vendor/ffmpeg esté publicada."
-        );
-      });
+    }).then(function () {
+
+      notificar(
+        "motor-listo",
+        "Compresor listo. Analizando video…",
+        8
+      );
+
+      return ffmpeg;
+
+    }).catch(function () {
+
+      promesaCarga = null;
+
+      throw new Error(
+        "No se pudo iniciar el compresor de video. " +
+        "Revisá que la carpeta vendor/ffmpeg esté publicada."
+      );
+
+    });
+
   }
 
   return promesaCarga;
+
 }
 
-function leerMetadatosVideo(file) {
-  return new Promise(function (
-    resolve,
-    reject
-  ) {
-    const video =
-      document.createElement("video");
 
-    const objectURL =
-      URL.createObjectURL(file);
+// =====================================================
+// ANALIZAR METADATOS DEL VIDEO
+// =====================================================
+
+function leerMetadatosVideo(file) {
+
+  return new Promise(function (resolve, reject) {
+
+    const video = document.createElement("video");
+
+    const objectURL = URL.createObjectURL(file);
 
     function limpiar() {
+
       video.removeAttribute("src");
 
       try {
         video.load();
       } catch (error) {
-        /* No interrumpimos la limpieza. */
+        // Limpieza opcional.
       }
 
       URL.revokeObjectURL(objectURL);
+
     }
 
     video.preload = "metadata";
@@ -168,14 +185,12 @@ function leerMetadatosVideo(file) {
     video.playsInline = true;
 
     video.onloadedmetadata = function () {
-      const duracion =
-        Number(video.duration);
 
-      const ancho =
-        Number(video.videoWidth);
+      const duracion = Number(video.duration);
 
-      const alto =
-        Number(video.videoHeight);
+      const ancho = Number(video.videoWidth);
+
+      const alto = Number(video.videoHeight);
 
       limpiar();
 
@@ -183,6 +198,7 @@ function leerMetadatosVideo(file) {
         !Number.isFinite(duracion) ||
         duracion <= 0
       ) {
+
         reject(
           new Error(
             "No se pudo determinar la duración del video."
@@ -197,9 +213,11 @@ function leerMetadatosVideo(file) {
         ancho,
         alto
       });
+
     };
 
     video.onerror = function () {
+
       limpiar();
 
       reject(
@@ -207,25 +225,33 @@ function leerMetadatosVideo(file) {
           "El navegador no pudo analizar el video seleccionado."
         )
       );
+
     };
 
     video.src = objectURL;
+
   });
+
 }
 
+
+// =====================================================
+// DIMENSIONES DEL VIDEO
+// =====================================================
+
 function numeroPar(valor) {
-  const entero =
-    Math.max(2, Math.round(valor));
+
+  const entero = Math.max(2, Math.round(valor));
 
   return entero % 2 === 0
     ? entero
     : entero - 1;
+
 }
 
-function calcularDimensiones(
-  ancho,
-  alto
-) {
+
+function calcularDimensiones(ancho, alto) {
+
   if (
     !Number.isFinite(ancho) ||
     !Number.isFinite(alto) ||
@@ -235,8 +261,7 @@ function calcularDimensiones(
     return null;
   }
 
-  const ladoMayor =
-    Math.max(ancho, alto);
+  const ladoMayor = Math.max(ancho, alto);
 
   if (ladoMayor <= MAX_LADO_PIXELES) {
     return null;
@@ -249,46 +274,57 @@ function calcularDimensiones(
     ancho: numeroPar(ancho * factor),
     alto: numeroPar(alto * factor)
   };
+
 }
+
+
+// =====================================================
+// BITRATE DEL VIDEO
+// =====================================================
 
 function calcularBitrateVideoKbps(
   duracionSegundos,
   objetivoBytes
 ) {
+
   /*
-    Dejamos un margen del 5 % para:
-    - audio
-    - encabezados MP4
-    - variaciones del codificador
+    Dejamos margen para:
+    - Audio.
+    - Encabezados MP4.
+    - Variaciones del codificador.
   */
 
   const kilobitsDisponibles =
-    (
-      objetivoBytes *
-      8 *
-      0.95
-    ) / 1000;
+    (objetivoBytes * 8 * 0.95) / 1000;
 
   const bitrateTotalKbps =
-    kilobitsDisponibles /
-    duracionSegundos;
+    kilobitsDisponibles / duracionSegundos;
 
   const bitrateVideoKbps =
     Math.floor(
-      bitrateTotalKbps -
-      AUDIO_KBPS
+      bitrateTotalKbps - AUDIO_KBPS
     );
 
   if (bitrateVideoKbps < 120) {
+
     throw new Error(
-      "El video es demasiado largo para reducirlo a menos de 50 MB con una calidad aceptable."
+      "El video es demasiado largo para reducirlo " +
+      "a menos de 50 MB con una calidad aceptable."
     );
+
   }
 
   return bitrateVideoKbps;
+
 }
 
+
+// =====================================================
+// NOMBRE SEGURO PARA EL ARCHIVO
+// =====================================================
+
 function nombreSeguro(nombre) {
+
   return String(nombre || "video")
     .replace(/\.[^.]+$/, "")
     .normalize("NFD")
@@ -296,7 +332,13 @@ function nombreSeguro(nombre) {
     .replace(/[^a-zA-Z0-9_-]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 60) || "video";
+
 }
+
+
+// =====================================================
+// CONFIGURACIÓN DE CONVERSIÓN FFMPEG
+// =====================================================
 
 function crearArgumentosFFmpeg({
   archivoEntrada,
@@ -304,33 +346,37 @@ function crearArgumentosFFmpeg({
   bitrateVideoKbps,
   dimensiones
 }) {
+
   const argumentos = [
+
     "-i",
     archivoEntrada,
+
+    // Seleccionamos el video principal.
 
     "-map",
     "0:v:0",
 
-    /*
-      El signo ? hace que el audio sea opcional.
-      Un video sin audio no produce un error.
-    */
+    // Audio opcional.
 
     "-map",
     "0:a?",
 
+    // Ignoramos subtítulos.
+
     "-sn",
+
+    // Códec compatible con ONN.
 
     "-c:v",
     "libx264",
 
-    /*
-      ultrafast reduce bastante el tiempo de espera
-      dentro del navegador.
-    */
+    // Prioriza una codificación rápida.
 
     "-preset",
     "ultrafast",
+
+    // Bitrate.
 
     "-b:v",
     `${bitrateVideoKbps}k`,
@@ -345,27 +391,45 @@ function crearArgumentosFFmpeg({
       bitrateVideoKbps * 2
     )}k`,
 
+    // Mantenemos 30 FPS constantes.
+
     "-r",
     "30",
+
+    // Formato de color compatible.
 
     "-pix_fmt",
     "yuv420p",
 
+    // Perfil H.264 compatible.
+
     "-profile:v",
-    "high",
+    "baseline",
+
+    // Nivel adecuado para 720p a 30 FPS.
 
     "-level:v",
-    "4.1"
+    "3.1"
+
   ];
 
+
+  // Ajustamos la resolución si es necesario.
+
   if (dimensiones) {
+
     argumentos.push(
       "-vf",
       `scale=${dimensiones.ancho}:${dimensiones.alto}`
     );
+
   }
 
+
+  // Configuración de audio y MP4.
+
   argumentos.push(
+
     "-c:a",
     "aac",
 
@@ -375,31 +439,46 @@ function crearArgumentosFFmpeg({
     "-ac",
     "2",
 
+    // Optimiza el inicio de reproducción.
+
     "-movflags",
     "+faststart",
 
     archivoSalida
+
   );
 
   return argumentos;
+
 }
 
-async function borrarArchivoTemporal(
-  motor,
-  path
-) {
+
+// =====================================================
+// ELIMINAR ARCHIVOS TEMPORALES
+// =====================================================
+
+async function borrarArchivoTemporal(motor, path) {
+
   if (!path) {
     return;
   }
 
   try {
+
     await motor.deleteFile(path);
+
   } catch (error) {
-    /*
-      Puede no existir si FFmpeg falló antes de crearlo.
-    */
+
+    // El archivo temporal puede no existir.
+
   }
+
 }
+
+
+// =====================================================
+// EJECUTAR CONVERSIÓN
+// =====================================================
 
 async function ejecutarCompresion({
   motor,
@@ -408,6 +487,7 @@ async function ejecutarCompresion({
   metadatos,
   objetivoBytes
 }) {
+
   const bitrateVideoKbps =
     calcularBitrateVideoKbps(
       metadatos.duracion,
@@ -432,54 +512,83 @@ async function ejecutarCompresion({
     await motor.exec(argumentos);
 
   if (codigoSalida !== 0) {
+
     throw new Error(
       "El compresor no pudo procesar este video."
     );
+
   }
 
   return {
+
     bitrateVideoKbps,
+
     datos: await motor.readFile(
       archivoSalida
     )
+
   };
+
 }
+
+
+// =====================================================
+// CREAR ARCHIVO MP4 FINAL
+// =====================================================
 
 function crearArchivoFinal(
   datos,
   nombreOriginal
 ) {
-  const inicio =
-    datos.byteOffset || 0;
 
-  const fin =
-    inicio + datos.byteLength;
+  const inicio = datos.byteOffset || 0;
+
+  const fin = inicio + datos.byteLength;
 
   const buffer =
-    datos.buffer.slice(
-      inicio,
-      fin
-    );
+    datos.buffer.slice(inicio, fin);
 
   return new File(
+
     [buffer],
+
     `${nombreSeguro(nombreOriginal)}-optimizado.mp4`,
+
     {
       type: "video/mp4",
       lastModified: Date.now()
     }
+
   );
+
 }
+
+
+// =====================================================
+// DETECTAR ARCHIVOS GRANDES
+// =====================================================
 
 export function necesitaCompresion(file) {
+
   return Boolean(
+
     file &&
+
     file.type === "video/mp4" &&
+
     file.size > UMBRAL_COMPRESION_BYTES
+
   );
+
 }
 
+
+// =====================================================
+// FORMATEAR TAMAÑO DEL ARCHIVO
+// =====================================================
+
 export function formatearBytes(bytes) {
+
   if (
     !Number.isFinite(bytes) ||
     bytes <= 0
@@ -488,52 +597,122 @@ export function formatearBytes(bytes) {
   }
 
   if (bytes < MIB) {
+
     return `${(
       bytes / 1024
     ).toFixed(1)} KB`;
+
   }
 
   return `${(
     bytes / MIB
   ).toFixed(1)} MB`;
+
 }
+
+
+// =====================================================
+// PREPARAR ARCHIVO PARA SUBIR A SUPABASE
+// =====================================================
 
 export async function prepararArchivoParaSubida(
   file,
   onEstado
 ) {
+
   if (!file) {
+
     throw new Error(
       "No se recibió ningún archivo."
     );
+
   }
 
-  if (!necesitaCompresion(file)) {
+
+  // Solo analizamos archivos MP4.
+
+  if (file.type !== "video/mp4") {
     return file;
   }
 
+
+  // Analizamos el video original.
+
+  const metadatos =
+    await leerMetadatosVideo(file);
+
+
+  // Comprobamos que los metadatos sean válidos.
+
   if (
-    file.size >=
-    LIMITE_ENTRADA_WASM_BYTES
+    !Number.isFinite(metadatos.duracion) ||
+    !Number.isFinite(metadatos.ancho) ||
+    !Number.isFinite(metadatos.alto) ||
+    metadatos.duracion <= 0 ||
+    metadatos.ancho <= 0 ||
+    metadatos.alto <= 0
   ) {
+
     throw new Error(
-      "El video supera el límite técnico de 2 GB del compresor del navegador."
+      "No se pudo determinar la duración o resolución del video."
     );
+
   }
+
+
+  // Detectamos videos superiores a Full HD.
+  // Esto incluye 4K y 1440p.
+
+  const esResolucionAlta =
+    metadatos.ancho > 1920 ||
+    metadatos.alto > 1920;
+
+
+  // Solo convertimos cuando es necesario.
+
+  if (
+    !necesitaCompresion(file) &&
+    !esResolucionAlta
+  ) {
+
+    return file;
+
+  }
+
+
+  // Comprobamos el límite técnico.
+
+  if (
+    file.size >= LIMITE_ENTRADA_WASM_BYTES
+  ) {
+
+    throw new Error(
+      "El video supera el límite técnico de 2 GB " +
+      "del compresor del navegador."
+    );
+
+  }
+
+
+  // Verificamos compatibilidad del navegador.
 
   if (
     typeof WebAssembly === "undefined" ||
     typeof Worker === "undefined"
   ) {
+
     throw new Error(
       "Este navegador no permite comprimir videos automáticamente."
     );
+
   }
+
 
   callbackEstadoActual =
     typeof onEstado === "function"
       ? onEstado
       : null;
+
 
   const identificador =
     Date.now() +
@@ -542,56 +721,71 @@ export async function prepararArchivoParaSubida(
       .toString(36)
       .slice(2, 9);
 
+
   const archivoEntrada =
     `entrada-${identificador}.mp4`;
 
   const archivoSalida =
     `salida-${identificador}.mp4`;
 
+
   let motor = null;
 
+
   try {
+
     notificar(
       "analizando",
-      "Analizando tamaño y duración del video…",
+      `Adaptando video ${metadatos.ancho}×${metadatos.alto} para ONN…`,
       1
     );
 
-    const metadatos =
-      await leerMetadatosVideo(file);
+
+    // Cargamos FFmpeg.
 
     motor =
       await obtenerMotorFFmpeg();
 
+
     notificar(
       "preparando",
-      "Preparando el video para comprimir…",
+      "Preparando el video para convertir…",
       10
     );
+
+
+    // Leemos el archivo original.
 
     const datosEntrada =
       new Uint8Array(
         await file.arrayBuffer()
       );
 
+
     await motor.writeFile(
       archivoEntrada,
       datosEntrada
     );
 
-    /*
-      Primera pasada: apuntamos a 44 MiB.
-    */
+
+    // Primera conversión.
 
     let resultado =
       await ejecutarCompresion({
+
         motor,
+
         archivoEntrada,
+
         archivoSalida,
+
         metadatos,
+
         objetivoBytes:
           OBJETIVO_SALIDA_BYTES
+
       });
+
 
     let archivoFinal =
       crearArchivoFinal(
@@ -599,30 +793,34 @@ export async function prepararArchivoParaSubida(
         file.name
       );
 
+
     /*
-      Si por variaciones del contenedor o del codec
-      todavía supera el límite seguro, hacemos una
-      segunda compresión con un objetivo proporcional.
+      Si el archivo supera el límite seguro,
+      realizamos una segunda compresión.
     */
 
     if (
       archivoFinal.size >
       LIMITE_SEGURO_BYTES
     ) {
+
       notificar(
         "reajustando",
         "Ajustando nuevamente el tamaño final…",
         89
       );
 
+
       await borrarArchivoTemporal(
         motor,
         archivoSalida
       );
 
+
       const proporcion =
         LIMITE_SEGURO_BYTES /
         archivoFinal.size;
+
 
       const segundoObjetivo =
         Math.floor(
@@ -631,42 +829,67 @@ export async function prepararArchivoParaSubida(
           0.90
         );
 
+
       resultado =
         await ejecutarCompresion({
+
           motor,
+
           archivoEntrada,
+
           archivoSalida,
+
           metadatos,
+
           objetivoBytes:
             segundoObjetivo
+
         });
+
 
       archivoFinal =
         crearArchivoFinal(
           resultado.datos,
           file.name
         );
+
     }
+
+
+    // Verificamos el tamaño final.
 
     if (
       archivoFinal.size >
       LIMITE_SEGURO_BYTES
     ) {
+
       throw new Error(
-        "El video se comprimió, pero todavía supera el tamaño permitido. Probá con un video de menor duración."
+        "El video se comprimió, pero todavía supera " +
+        "el tamaño permitido. Probá con un video de menor duración."
       );
+
     }
+
+
+    // Informamos que terminó.
 
     notificar(
       "completado",
-      `Video optimizado: ${formatearBytes(file.size)} → ${formatearBytes(archivoFinal.size)}.`,
+      `Video adaptado para ONN: ${formatearBytes(file.size)} → ${formatearBytes(archivoFinal.size)}.`,
       95
     );
 
+
     return archivoFinal;
 
+
   } finally {
+
+
+    // Eliminamos archivos temporales.
+
     if (motor) {
+
       await borrarArchivoTemporal(
         motor,
         archivoEntrada
@@ -676,8 +899,12 @@ export async function prepararArchivoParaSubida(
         motor,
         archivoSalida
       );
+
     }
 
+
     callbackEstadoActual = null;
+
   }
+
 }
